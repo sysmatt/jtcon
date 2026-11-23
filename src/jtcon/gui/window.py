@@ -418,9 +418,9 @@ class MainWindow(QMainWindow):
         if station:
             self.engine.reply(station)
         elif call:
-            self.log_view.add(f"[answer] No CQ from {call} to answer.")
+            self.log_view.add(f"[reply] No CQ from {call} to answer.")
         else:
-            self.log_view.add("[answer] Select a station in the Wanted or Decodes panel.")
+            self.log_view.add("[reply] Select a station in the Wanted or Decodes panel.")
 
     def rules_changed(self) -> None:
         """A rule, the scope or the show setting changed: the status columns
@@ -429,7 +429,7 @@ class MainWindow(QMainWindow):
         self.refresh_wanted(force=True)
 
     def ignore(self, call: str) -> None:
-        self.engine.ignore(call)
+        self.engine.ignore(call, undo="Station › Ignored stations to undo")
         self.refresh_wanted(force=True)
         self.menus.ignored_changed()
 

@@ -75,6 +75,7 @@ def _entity_info(cty: CtyDat, callsign: str | None) -> dict:
         return {}
     return {
         "primary_prefix": raw.get("primary_prefix", "?"),
+        "dxcc":           raw.get("dxcc"),
         "entity":         raw.get("country",        "?"),
         "cq_zone":        raw.get("cqz",            "?"),
         "itu_zone":       raw.get("ituz",           "?"),

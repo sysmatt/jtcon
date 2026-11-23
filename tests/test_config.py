@@ -236,6 +236,17 @@ def test_wanted_values_on_the_command_line(monkeypatch, tmp_path):
         ("pota", "pota", {})]
 
 
+def test_wanted_calls_on_the_command_line(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "W1AW").write_text("^K\n")         # a file of that name: a file
+    cfg = make_config(BASE, wanted="callsigns:k1abc+VE3/K2XY+W1AW+club.txt+lists")
+    assert cfg.rule("callsigns").settings == {
+        "calls": ["k1abc", "VE3/K2XY"],
+        "files": [tmp_path / "W1AW", tmp_path / "club.txt", tmp_path / "lists"]}
+    cfg = make_config(BASE, wanted="callsigns:K1ABC")
+    assert cfg.rule("callsigns").settings == {"calls": ["K1ABC"], "files": []}
+
+
 def test_wanted_value_replaces_the_configured_one():
     cfg = make_config(BASE, wanted="callsigns:/other.txt,WAS-ARRL:lotw")
     assert cfg.rule("callsigns").settings["files"] == [Path("/other.txt")]

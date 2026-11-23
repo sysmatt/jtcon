@@ -14,8 +14,8 @@ import time
 
 from jtcon import __version__
 from jtcon.config import Config
-from jtcon.core.adif import _find_wsjt_logs, iter_records
-from jtcon.core.cty import CTY_DAT_URL, CTY_MAX_AGE_DAYS, CtyDat, download_cty
+from jtcon.core.adif import find_adif_paths, iter_records
+from jtcon.core.cty import CtyDat, prepare_cty
 from jtcon.core.cycle import CycleTracker
 from jtcon.core.decode import DecodeContext, debug_text, evaluate, judge
 from jtcon.core.events import (Fatal, InputReloaded, LogLine, Ready, SpotEvent,
@@ -217,31 +217,7 @@ class Engine:
             log(f"[ignore] {len(self.ignored)} call(s) ignored: {', '.join(self.ignored)}")
 
         # ── cty.dat ───────────────────────────────────────────────────────────
-        cty_path = cfg.inputs.cty
-        stale = False
-        if cty_path.exists():
-            age_days = (time.time() - cty_path.stat().st_mtime) / 86400
-            stale = age_days > CTY_MAX_AGE_DAYS
-        if stale or not cty_path.exists():
-            reason = f"older than {CTY_MAX_AGE_DAYS} days" if stale else "not found"
-            log(f"[cty.dat] {reason} — downloading from {CTY_DAT_URL} …")
-            try:
-                download_cty(cty_path)
-                log(f"[cty.dat] Saved to {cty_path}")
-            except Exception as exc:
-                if stale:
-                    log(f"[cty.dat] Download failed: {exc} — using cached copy")
-                else:
-                    log(f"[cty.dat] Download failed: {exc} — entity lookup unavailable")
-        if cty_path.exists():
-            try:
-                self.cty.load(cty_path)
-                log(f"[cty.dat] Loaded {len(self.cty._prefixes)} prefixes"
-                    f" + {len(self.cty._exact)} exact callsigns")
-            except Exception as exc:
-                log(f"[cty.dat] Load error: {exc} — entity lookup unavailable")
-        else:
-            log("[cty.dat] File not found — entity lookup unavailable")
+        prepare_cty(self.cty, cfg.inputs.cty, log)
 
         # ── hamdat and the states rules ───────────────────────────────────────
         states_rules = [r for r in self.rules if isinstance(r, StatesRule)]
@@ -270,16 +246,10 @@ class Engine:
             return self._fatal(f"[states] hamdat database not found: {db_path}")
 
         # ── ADIF ──────────────────────────────────────────────────────────────
-        adif_paths: list = []
-        for p in _find_wsjt_logs():
-            log(f"[adif] Auto-discovered: {p}")
-            adif_paths.append(p)
-        for f in cfg.inputs.adif:
-            p = f.resolve()
-            if not p.exists():
-                return self._fatal(f"[adif] File not found: {p}")
-            if p not in adif_paths:
-                adif_paths.append(p)
+        try:
+            adif_paths = find_adif_paths(cfg.inputs.adif, log)
+        except FileNotFoundError as exc:
+            return self._fatal(f"[adif] File not found: {exc}")
 
         store = self._setup_qrz()
         if adif_paths or store:
@@ -729,24 +699,25 @@ class Engine:
     def reply(self, station) -> None:
         """Send WSJT-X a Reply for *station*'s newest decode."""
         if station.decode is None or station.addr is None:
-            self.log(f"[cmd] No decode data for {station.callsign}.")
+            self.log(f"[reply] No decode data for {station.callsign}.")
             return
         age = time.monotonic() - station.last_seen
         if age > STALE_REPLY_S:
-            self.log(f"[cmd] Warning: {station.callsign} last heard {fmt_age(age)} ago"
+            self.log(f"[reply] Warning: {station.callsign} last heard {fmt_age(age)} ago"
                      " — WSJT-X may no longer have that decode.")
         try:
             self.tx_sock.sendto(encode_reply(station.decode), station.addr)
         except OSError as exc:
-            self.log(f"[cmd] Reply to {station.callsign} failed: {exc}")
+            self.log(f"[reply] Reply to {station.callsign} failed: {exc}")
             return
-        self.log(f"[cmd] ► Reply sent to {station.callsign} [{station.idx:02d}]"
+        self.log(f"[reply] ► Reply sent to {station.callsign} [{station.idx:02d}]"
                  f"  msg={station.decode.message!r}"
                  f"  → {station.addr[0]}:{station.addr[1]}")
 
-    def ignore(self, call: str) -> None:
+    def ignore(self, call: str, undo: str = "unignore {call} to undo") -> None:
         """Ignore *call* (and its portable forms) for the rest of the session:
-        drop it from the buffer and WSJT-X's highlights."""
+        drop it from the buffer and WSJT-X's highlights.  *undo* says how to
+        take it back, in the front end's own terms."""
         base = base_call(call)
         if not base:
             return
@@ -759,7 +730,7 @@ class Engine:
                 self.stations.remove(station)
                 self.highlights.clear(station.callsign)
         self.log(f"[ignore] {base} ignored for this session ({len(self.ignored)} ignored;"
-                 f" unignore {base} to undo).")
+                 f" {undo.format(call=base)}).")
 
     def unignore(self, call: str) -> None:
         base = base_call(call)

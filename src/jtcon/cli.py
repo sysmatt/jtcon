@@ -29,6 +29,8 @@ examples:
   jtcon --wanted was,states:AK+DE     several values joined with +
   jtcon --profile parks --scope all   profiles/parks.toml, checking every decode
   jtcon --show-config --wanted was    see what a run would use, without running
+  jtcon --list-missing --wanted 5bwas the states and bands 5BWAS still needs
+  jtcon --list-missing --json         every award rule's missing list, as JSON
   jtcon --edit-config --profile parks edit profiles/parks.toml (made from the
                                       config file if it doesn't exist yet)
 
@@ -67,12 +69,19 @@ def build_parser() -> argparse.ArgumentParser:
                           "--profile, the profile (a new one starts as a copy of the config)")
     cfg.add_argument("--list-rules", action="store_true",
                      help="List the wanted rules and their settings, and exit")
+    cfg.add_argument("--list-missing", action="store_true",
+                     help="List what each award rule (dxcc, was, 5bwas, …) still needs — "
+                          "new, and worked but unconfirmed — from the logs, and exit; "
+                          "--wanted picks the rules")
+    cfg.add_argument("--json", action="store_true",
+                     help="With --list-missing: print JSON instead")
 
     run = parser.add_argument_group("overrides for this run")
     run.add_argument("--wanted", metavar="RULES",
                      help="Comma-separated rules or [[wanted]] names to use instead of the "
                           "configured list, e.g. dxcc,was,pota; RULE:VALUE gives a rule its "
-                          "files or list (callsigns:a.txt+b.txt); 'none' for no rules "
+                          "files or list (callsigns:a.txt+b.txt, callsigns:K1ABC+W1AW); "
+                          "'none' for no rules "
                           f"(rules: {', '.join(RULES)})")
     run.add_argument("--scope", choices=("cq", "all"),
                      help="Check CQ decodes only, or all decodes")
@@ -208,6 +217,18 @@ def _edit_args(args: argparse.Namespace) -> str:
     return out
 
 
+def _list_missing(cfg, as_json: bool) -> int:
+    from jtcon.core.missing import run
+    def log(text, **_):
+        print(text, file=sys.stderr)
+    try:
+        print(run(cfg, log, as_json), end="")
+    except FileNotFoundError as exc:
+        print(f"jtcon: ADIF file not found: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def bind_udp(cfg) -> socket.socket:
     """The socket WSJT-X sends to.  Shared with other listeners (GridTracker,
     and the next Engine when the window reloads its config)."""
@@ -231,6 +252,9 @@ def main(argv: list | None = None) -> None:
     if args.list_rules:
         print(list_rules())
         sys.exit(0)
+    if args.json and not args.list_missing:
+        print("jtcon: --json goes with --list-missing", file=sys.stderr)
+        sys.exit(2)
     if args.init_config:
         sys.exit(_init_config(_config_file(args)))
     if args.edit_config:
@@ -244,6 +268,8 @@ def main(argv: list | None = None) -> None:
     if args.show_config:
         print(show_config(cfg), end="")
         sys.exit(0)
+    if args.list_missing:
+        sys.exit(_list_missing(cfg, args.json))
 
     if cfg.display.ui == "gui":
         from jtcon.gui import missing

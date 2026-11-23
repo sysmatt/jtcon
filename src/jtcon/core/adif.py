@@ -40,6 +40,23 @@ def _find_wsjt_logs() -> list[Path]:
     return found
 
 
+def find_adif_paths(configured, log) -> list[Path]:
+    """The auto-discovered WSJT-X logs, then the configured ones (*configured*),
+    without repeats.  Raises FileNotFoundError naming a configured file that's
+    missing."""
+    paths: list = []
+    for p in _find_wsjt_logs():
+        log(f"[adif] Auto-discovered: {p}")
+        paths.append(p)
+    for f in configured:
+        p = Path(f).resolve()
+        if not p.exists():
+            raise FileNotFoundError(str(p))
+        if p not in paths:
+            paths.append(p)
+    return paths
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 #  ADIF parser
 # ══════════════════════════════════════════════════════════════════════════════

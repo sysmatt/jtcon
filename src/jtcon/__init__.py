@@ -72,6 +72,7 @@ Usage
   jtcon --profile pota
   jtcon --wanted dxcc,was,pota --scope all
   jtcon --save cq.jsonl
+  jtcon --list-missing --wanted 5bwas
 
 Options
 -------
@@ -81,6 +82,8 @@ Options
   --show-config         Print the effective configuration and exit
   --init-config         Write a commented starter config file and exit
   --list-rules          List the wanted rules and their settings, and exit
+  --list-missing        List what each award rule still needs, and exit
+  --json                With --list-missing: print JSON instead
   --wanted RULES        Rules or [[wanted]] names for this run, e.g. dxcc,was,pota
   --scope cq|all        Check CQ decodes only, or all decodes
   --port PORT           UDP port                   (default: 2237)

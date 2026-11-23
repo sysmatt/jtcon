@@ -240,7 +240,7 @@ def test_live_session(launch, home, wsjtx, tmp_path):
     data, _ = wsjtx.recvfrom(4096)
     reply = pk.parse_reply(data)
     assert (reply["type"], reply["message"], reply["df"]) == (4, "CQ DX VK3XY QF22", 1000)
-    app.wait_for(r"\[cmd\] ► Reply sent to VK3XY \[00\]  msg='CQ DX VK3XY QF22'")
+    app.wait_for(r"\[reply\] ► Reply sent to VK3XY \[00\]  msg='CQ DX VK3XY QF22'")
 
     app.type("1\r")
     assert pk.parse_reply(wsjtx.recvfrom(4096)[0])["message"] == "CQ W1ABC FN42"

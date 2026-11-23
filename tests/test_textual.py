@@ -204,7 +204,7 @@ def test_arrows_select_and_enter_answers(make_engine):
         await pilot.press("enter")                             # empty CMD> line
         await pilot.pause()
         assert len(replies(app)) == 1 and lines(app.log_strip)[-1].startswith(
-            "[cmd] ► Reply sent to VK3XY")
+            "[reply] ► Reply sent to VK3XY")
         await hear(app, pilot, "CQ ZL1AA RF70")                # resorts: VK3XY still selected
         assert app.wanted.selected_call == "VK3XY"
     run(make_engine, test)
@@ -220,7 +220,7 @@ def test_table_keys_ignore_and_answer(make_engine):
         assert "ZL1AA" in app.engine.ignored
         await pilot.press("enter")
         await pilot.pause()
-        assert lines(app.log_strip)[-1].startswith("[cmd] ► Reply sent to VK3XY")
+        assert lines(app.log_strip)[-1].startswith("[reply] ► Reply sent to VK3XY")
     run(make_engine, test)
 
 

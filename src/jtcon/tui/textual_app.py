@@ -378,7 +378,7 @@ class JtconApp(App):
         if station:
             self.engine.reply(station)
         else:
-            self.log_strip.add("[cmd] No station selected in the Wanted table.")
+            self.log_strip.add("[reply] No station selected in the Wanted table.")
 
     def action_arrow(self, step: int) -> None:
         if self.focused is self.decodes or self.layout == "decodes":

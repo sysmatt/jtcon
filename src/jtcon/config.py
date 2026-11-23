@@ -21,7 +21,7 @@ from pathlib import Path
 from jtcon.core.cty import CTY_DAT_DEFAULT
 from jtcon.core.hamdat import HAMDAT_DB_DEFAULT
 from jtcon.core.messages import _CALLSIGN_RE
-from jtcon.core.patterns import inline_patterns
+from jtcon.core.patterns import _PLAIN_CALL_RE, inline_patterns
 import jtcon.core.qrz as _qrz
 
 
@@ -561,6 +561,11 @@ def _cli_value(rule: str, value: str, tok: str) -> dict:
     if not parts:
         raise ConfigError(f"--wanted {tok!r}: nothing after the ':'")
     where = f"--wanted {tok!r}"
+    if rule == "callsigns":
+        calls = [v for v in parts if _a_callsign(v)]
+        files = [v for v in parts if v not in calls]
+        return {key: _check_value(vals, _RULE_SETTINGS[key], where, Path.cwd())
+                for key, vals in (("calls", calls), ("files", files)) if vals}
     if setting == "confirm":
         if parts == ["worked"]:
             return {"confirm": []}
@@ -575,11 +580,19 @@ def _cli_value(rule: str, value: str, tok: str) -> dict:
     return {setting: _check_value(parts, _RULE_SETTINGS[setting], where, Path.cwd())}
 
 
+def _a_callsign(value: str) -> bool:
+    """A --wanted callsigns: value that's a station, not a file: letters, digits
+    and / only, with a letter and a digit (every callsign has both), and no file
+    of that name here."""
+    return bool(_PLAIN_CALL_RE.fullmatch(value) and re.search(r"[A-Za-z]", value)
+                and re.search(r"\d", value) and not Path(value).expanduser().exists())
+
+
 def _select_wanted(entries: list, selection: str) -> list:
     """
     Apply --wanted: comma-separated rule keys or [[wanted]] names; "none" for no
-    rules.  RULE:VALUE sets the rule's main setting, e.g. callsigns:a.txt+b.txt,
-    states:AK+DE, dxcc:worked.
+    rules.  RULE:VALUE sets the rule's main setting, e.g. callsigns:a.txt+b.txt
+    (or calls: callsigns:K1ABC+W1AW), states:AK+DE, dxcc:worked.
     """
     tokens = [t.strip() for t in selection.split(",") if t.strip()]
     if tokens == ["none"]:
@@ -766,6 +779,7 @@ def list_rules() -> str:
 _RULE_EXAMPLES = r"""Values on the command line: RULE:VALUE, several values joined with +
 
   jtcon --wanted dxcc,callsigns:~/ham/wanted.txt+~/ham/club.txt
+  jtcon --wanted callsigns:K1ABC+W1AW       (callsigns, or files, or both)
   jtcon --wanted message:~/ham/msgs.txt,pota
   jtcon --wanted 5bwas,states:AK+DE         (or states:~/ham/states.txt)
   jtcon --wanted dxcc:worked,cqz:worked     (confirm: worked = any QSO counts)

@@ -31,7 +31,7 @@ class Spot:
     """What the rules look at: one decode, after station lookup."""
     call:    str | None
     grid:    str | None
-    entity:  dict           # cty.dat: primary_prefix, entity, cq_zone, itu_zone, continent
+    entity:  dict           # cty.dat: primary_prefix, dxcc, entity, cq_zone, itu_zone, continent
     state:   str | None     # US state from hamdat
     band:    str | None     # from the dial frequency
     message: str

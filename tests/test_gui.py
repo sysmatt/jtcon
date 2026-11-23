@@ -240,7 +240,7 @@ def test_answering_and_ignoring_from_the_decodes(window, qtbot):
     assert not actions["Answer JA1ABC\tEnter"].isEnabled()
     win.decodes.selectRow(1)
     qtbot.keyClick(win.decodes, Qt.Key.Key_Return)
-    assert win.log_view.lines()[-1] == "[answer] No CQ from JA1ABC to answer."
+    assert win.log_view.lines()[-1] == "[reply] No CQ from JA1ABC to answer."
     # A row with no call has only Clear.
     win.decodes.selectRow(2)
     assert win.decodes.selected_call is None
@@ -568,7 +568,8 @@ def test_delete_or_i_ignores_the_selected_station(window, qtbot):
     win.wanted.select_call("VK3XY")
     qtbot.keyClick(win.wanted, Qt.Key.Key_Delete)
     assert "VK3XY" in win.engine.ignored and [r["Call"] for r in wanted(win)] == ["ZL2ABC"]
-    assert win.log_view.lines()[-1].startswith("[ignore] VK3XY ignored for this session")
+    assert win.log_view.lines()[-1] == ("[ignore] VK3XY ignored for this session"
+                                        " (1 ignored; Station › Ignored stations to undo).")
     win.wanted.select_call("ZL2ABC")
     qtbot.keyClick(win.wanted, Qt.Key.Key_I)
     assert wanted(win) == []

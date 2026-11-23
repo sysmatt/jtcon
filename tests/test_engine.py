@@ -244,14 +244,14 @@ def test_reply(make_engine):
     e.datagram_received(pk.decode("CQ W1ABC FN42"), ADDR)
     e.reply(e.stations.find("W1ABC"))
     assert sent(e) == [("reply", "CQ W1ABC FN42")]
-    assert logs(e)[-1] == "[cmd] ► Reply sent to W1ABC [00]  msg='CQ W1ABC FN42'  → 127.0.0.1:2237"
+    assert logs(e)[-1] == "[reply] ► Reply sent to W1ABC [00]  msg='CQ W1ABC FN42'  → 127.0.0.1:2237"
 
 
 def test_reply_failure_is_logged(make_engine):
     e = make_engine(tx_sock=FakeSock(fail=True))
     e.datagram_received(pk.decode("CQ W1ABC FN42"), ADDR)
     e.reply(e.stations.find("W1ABC"))
-    assert logs(e)[-1] == "[cmd] Reply to W1ABC failed: network down"
+    assert logs(e)[-1] == "[reply] Reply to W1ABC failed: network down"
 
 
 def test_clear_buffer_command(make_engine):

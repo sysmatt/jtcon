@@ -56,7 +56,7 @@ may be worth working this station, or chasing that confirmation.
 
 | Rule | Shown as | Wants | Needs |
 |---|---|---|---|
-| `dxcc` | `DXCC` | A DXCC entity | |
+| `dxcc` | `DXCC` | A DXCC entity.  cty.dat's WAE-only entities count as their DXCC entity: Sicily (IT9) and African Italy (IG9) as Italy (I) | |
 | `cqz` | `CQZ` | A CQ zone (WAZ) | |
 | `ituz` | `ITUZ` | An ITU zone | |
 | `country` | `CTRY` | A country name | |
@@ -113,6 +113,39 @@ confirm = ["qrz"]
 
 A name works with `--wanted` too: `jtcon --wanted WAS-QRZ,pota`.
 
+### What's still missing
+
+`jtcon --list-missing` reads your logs, prints what each award rule still needs,
+and exits.  It doesn't need WSJT-X running.  The list shows ❓ worked but
+unconfirmed (QSOs to chase confirmations for) separately from ❌ new.  It uses
+each rule's own `confirm` setting, so `WAS` and `WAS-QRZ` give different lists.
+
+```bash
+jtcon --list-missing                     # every award rule in the config
+jtcon --list-missing --wanted 5bwas      # just this one
+jtcon --list-missing --wanted WAS-QRZ    # a [[wanted]] name works too
+jtcon --list-missing --json              # for scripts
+```
+
+5BWAS is shown as a grid, leaving out the states that are done:
+
+```
+5BWAS  (confirm: lotw) — 187/250 confirmed, 21 unconfirmed, 42 new
+        80m  40m  20m  15m  10m
+  AK    ❌   ❌   ✅   ❓   ❌
+```
+
+It reads the same logs a run does: the WSJT-X log, the `adif` files, and the copy
+of your QRZ logbook saved by the last run.  It doesn't contact QRZ, so run jtcon
+once first if you want the latest QRZ confirmations.
+
+Notes:
+- `dxcc` lists cty.dat's DXCC entities.  This is close to the ARRL's current
+  list, but it isn't the official one.
+- `country` lists every cty.dat entity, including the WAE ones.
+- `grid` is skipped: there are 32,400 squares.  Watch rules (`callsigns`, `pota`,
+  and so on) have nothing to list.
+
 ## Watch rules
 
 Watch rules have no column.  They want a station or they don't.
@@ -145,6 +178,7 @@ On the command line, `RULE:VALUE`, with several values joined by `+`:
 
 ```bash
 jtcon --wanted callsigns:~/ham/wanted.txt+~/ham/club.txt
+jtcon --wanted callsigns:K1ABC+W1AW+~/ham/club.txt
 jtcon --wanted 5bwas,states:AK+DE
 ```
 
@@ -153,6 +187,11 @@ K1ABC/P and VE3/K1ABC, but not K1ABCD.  Anything with other characters is a
 pattern searched in the callsign, as in a file: `^VK0` for calls starting VK0.
 `patterns` are always patterns, searched in the whole message.  A list can be
 empty, to fill later.
+
+On the command line, `callsigns:` takes callsigns and files alike: a value
+that looks like a callsign (letters, digits and `/`, with a letter and a digit)
+is a call, unless a file of that name exists; anything else is a file.
+Patterns go in a file or the config.
 
 In the desktop window, right-click a station (or use the Station menu) and pick
 **Watch CALL in** › a list, or **New list…**; **Stop watching** takes it off.

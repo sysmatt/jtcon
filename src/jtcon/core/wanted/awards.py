@@ -5,8 +5,12 @@ and each QSO to the keys it counts toward.  A key is CONFIRMED when a QSO for it
 has one of the rule's confirm sources (or any QSO, with confirm = []).
 """
 
-from jtcon.core.bands import _5BWAS_BANDS, _WAS_STATES
+from jtcon.core.bands import _5BWAS_BANDS, _BANDS, _WAS_STATES
 from jtcon.core.wanted.base import CONFIRMED, NEW, WORKED, Hit, WantedRule
+
+
+# The 5BWAS bands, longest wavelength first.
+FIVE_BANDS = tuple(b for _, _, b in _BANDS if b in _5BWAS_BANDS)
 
 
 class AwardRule(WantedRule):
@@ -61,6 +65,11 @@ class AwardRule(WantedRule):
     def key_text(self, key) -> str:
         return str(key)
 
+    def universe(self, cty) -> dict | None:
+        """Every key the award needs, in the order to list them, each with the
+        name to show it by; None when there are too many to list (grid)."""
+        return None
+
     def status(self, key) -> str:
         return (CONFIRMED if key in self.confirmed else
                 WORKED if key in self.worked else NEW)
@@ -83,10 +92,16 @@ class DxccRule(AwardRule):
     value_width = 5
 
     def spot_key(self, spot):
-        return (spot.entity.get("primary_prefix") or "").upper() or None
+        # The DXCC entity: a WAE-only one (*IG9, African Italy) counts as its parent.
+        e = spot.entity
+        return (e.get("dxcc") or e.get("primary_prefix") or "").upper() or None
 
     def qso_keys(self, q):
         return (q.dxcc,)
+
+    def universe(self, cty):
+        return {e["primary_prefix"].upper(): e["country"]
+                for e in sorted(cty.dxcc_entities(), key=lambda e: e["primary_prefix"])}
 
 
 class CqzRule(AwardRule):
@@ -97,6 +112,9 @@ class CqzRule(AwardRule):
     def qso_keys(self, q):
         return (q.cqz,)
 
+    def universe(self, cty):
+        return {z: str(z) for z in range(1, 41)}
+
 
 class ItuzRule(AwardRule):
     def spot_key(self, spot):
@@ -105,6 +123,9 @@ class ItuzRule(AwardRule):
 
     def qso_keys(self, q):
         return (q.ituz,)
+
+    def universe(self, cty):
+        return {z: str(z) for z in range(1, 91)}
 
 
 class CountryRule(AwardRule):
@@ -120,6 +141,11 @@ class CountryRule(AwardRule):
     def detail(self, key, spot):
         return spot.entity.get("entity") or key
 
+    def universe(self, cty):
+        # Every cty.dat entity, WAE ones too: a spot's country is cty.dat's name.
+        return {e["country"].upper(): e["country"]
+                for e in sorted(cty.entities, key=lambda e: e["country"].upper())}
+
     def _new_keys(self, before, logbook):
         # Only cty.dat's names: a log's own COUNTRY spelling is the same country.
         names = {q.country for q in logbook.qsos}
@@ -132,6 +158,9 @@ class WasRule(AwardRule):
 
     def qso_keys(self, q):
         return (q.state,) if q.state in _WAS_STATES else ()
+
+    def universe(self, cty):
+        return {s: s for s in sorted(_WAS_STATES)}
 
 
 class FiveBandWasRule(AwardRule):
@@ -152,6 +181,9 @@ class FiveBandWasRule(AwardRule):
 
     def key_text(self, key):
         return f"{key[0]}/{key[1]}"
+
+    def universe(self, cty):
+        return {(s, b): f"{s}/{b}" for s in sorted(_WAS_STATES) for b in FIVE_BANDS}
 
     def value(self, key, spot):
         return key[0]

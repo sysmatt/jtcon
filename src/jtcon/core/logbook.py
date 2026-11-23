@@ -37,7 +37,7 @@ class QSO:
     band:          str = ""             # ADIF band, lower case: "20m"
     mode:          str = ""             # submode if logged, else mode: "FT4", "FT8"
     grid:          str = ""             # 4 characters
-    dxcc:          str = ""             # cty.dat primary prefix
+    dxcc:          str = ""             # the DXCC entity's cty.dat prefix (IG9: I)
     country:       str = ""             # cty.dat country, upper case
     log_country:   str = ""             # COUNTRY as logged, upper case
     cqz:           int | None = None    # as logged, else from cty.dat
@@ -77,7 +77,7 @@ def _parse_time(value: str) -> time | None:
 def _locate(q: QSO, info: dict | None, hamdat) -> QSO:
     """Fill the entity fields from cty.dat's *info* and a missing US state from hamdat."""
     if info:
-        q.dxcc    = info["primary_prefix"].upper()
+        q.dxcc    = info.get("dxcc") or info["primary_prefix"].upper()
         q.country = info["country"].upper()
         q.ituz    = q.ituz if q.ituz is not None else info.get("ituz")
     if not q.state and hamdat and q.call:

@@ -200,7 +200,9 @@ Options override the config file for one run.
 | `--init-config` | Write a starter config file, and exit |
 | `--edit-config` | Open the config file in `$VISUAL` or `$EDITOR`, then check it.  With `--profile`, open the profile instead, starting a new one as a copy of the config file |
 | `--list-rules` | List the wanted rules and their settings, and exit |
-| `--wanted RULES` | Use these rules (or `[[wanted]]` names) instead of the configured ones: `dxcc,was,pota`.  `RULE:VALUE` gives a rule its files, states or confirmations: `callsigns:a.txt+b.txt`, `states:AK+DE`, `dxcc:lotw+qrz`, `grid:worked`.  `none` for no rules |
+| `--list-missing` | List what each award rule still needs (new, and worked but unconfirmed), and exit.  `--wanted` picks the rules.  See [Wanted rules](wanted-rules.md#whats-still-missing) |
+| `--json` | With `--list-missing`: print JSON instead |
+| `--wanted RULES` | Use these rules (or `[[wanted]]` names) instead of the configured ones: `dxcc,was,pota`.  `RULE:VALUE` gives a rule its files, calls, states or confirmations: `callsigns:a.txt+b.txt`, `callsigns:K1ABC+W1AW`, `states:AK+DE`, `dxcc:lotw+qrz`, `grid:worked`.  `none` for no rules |
 | `--scope cq\|all` | Check CQs only, or every decode |
 | `--ignore CALL` | Ignore this station too; repeat for more |
 | `--port PORT` | UDP port |

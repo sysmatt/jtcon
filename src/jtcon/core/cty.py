@@ -1,6 +1,7 @@
 """cty.dat (AD1C Big CTY): callsign prefix → DXCC entity, zones, continent."""
 
 import re
+import time
 import urllib.request
 from pathlib import Path
 
@@ -34,6 +35,13 @@ def _strip_overrides(token: str) -> tuple:
     return clean, overrides
 
 
+# cty.dat's WAE-only entities (primary prefix starting with *) and the DXCC
+# entity each belongs to: an IG9 QSO counts toward Italy for DXCC.  Vienna's
+# 4U1VIC counts as Austria (unlike 4U1ITU and 4U1UN, which are entities).
+WAE_DXCC_PARENTS = {"*4U1V": "OE", "*GM/S": "GM", "*IG9": "I", "*IT9": "I",
+                    "*JW/B": "JW", "*TA1": "TA"}
+
+
 _PORTABLE_SUFFIXES = frozenset({"P", "M", "MM", "AM", "QRP", "QRPP", "A", "B"})
 
 
@@ -42,6 +50,7 @@ class CtyDat:
         self._exact:    dict = {}
         self._prefixes: list = []    # (prefix, entry), longest first
         self._by_prefix: dict = {}   # prefix -> entry; the first listed wins
+        self.entities:  list = []    # one entry per record, in file order
 
     def load(self, path: Path) -> None:
         self._parse(path.read_text(encoding="utf-8", errors="replace"))
@@ -66,6 +75,7 @@ class CtyDat:
                 }
             except (ValueError, IndexError):
                 continue
+            self.entities.append(base)
             body = " ".join(lines[1:]).split(";")[0]
             for raw in body.split(","):
                 raw = raw.strip()
@@ -83,6 +93,27 @@ class CtyDat:
         self._prefixes.sort(key=lambda x: len(x[0]), reverse=True)
         for prefix, entry in self._prefixes:
             self._by_prefix.setdefault(prefix, entry)
+        self._set_dxcc()
+
+    def _set_dxcc(self) -> None:
+        """Give every entry its DXCC entity's prefix ("dxcc"): its own, or for a
+        WAE-only entity its parent's.  A WAE entity missing from
+        WAE_DXCC_PARENTS goes to the DXCC entity whose prefix starts its own
+        (*XX9/b → XX), or keeps its own prefix if there's none."""
+        dxcc = {e["primary_prefix"].upper() for e in self.dxcc_entities()}
+        parents = {}
+        for e in self.entities:
+            pp = e["primary_prefix"].upper()
+            if pp.startswith("*"):
+                parent = WAE_DXCC_PARENTS.get(pp)
+                if parent not in dxcc:
+                    bare = pp[1:].split("/")[0]
+                    parent = next((bare[:n] for n in range(len(bare), 0, -1)
+                                   if bare[:n] in dxcc), pp)
+                parents[pp] = parent
+        for e in [*self.entities, *self._exact.values(), *(e for _, e in self._prefixes)]:
+            pp = e["primary_prefix"].upper()
+            e["dxcc"] = parents.get(pp, pp)
 
     def lookup(self, callsign: str) -> dict | None:
         call = callsign.upper().strip()
@@ -110,6 +141,11 @@ class CtyDat:
         return None
 
 
+    def dxcc_entities(self) -> list:
+        """The DXCC entities: every record but the WAE-only ones (*IG9, *GM/s, …)."""
+        return [e for e in self.entities if not e["primary_prefix"].startswith("*")]
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 #  cty.dat download
 # ══════════════════════════════════════════════════════════════════════════════
@@ -123,3 +159,32 @@ def download_cty(path: Path) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(data)
     tmp.replace(path)
+
+
+def prepare_cty(cty: CtyDat, cty_path: Path, log) -> None:
+    """Load cty.dat into *cty*, downloading it first when it's missing or older
+    than CTY_MAX_AGE_DAYS.  Problems are logged: entity lookup is then off."""
+    stale = False
+    if cty_path.exists():
+        age_days = (time.time() - cty_path.stat().st_mtime) / 86400
+        stale = age_days > CTY_MAX_AGE_DAYS
+    if stale or not cty_path.exists():
+        reason = f"older than {CTY_MAX_AGE_DAYS} days" if stale else "not found"
+        log(f"[cty.dat] {reason} — downloading from {CTY_DAT_URL} …")
+        try:
+            download_cty(cty_path)
+            log(f"[cty.dat] Saved to {cty_path}")
+        except Exception as exc:
+            if stale:
+                log(f"[cty.dat] Download failed: {exc} — using cached copy")
+            else:
+                log(f"[cty.dat] Download failed: {exc} — entity lookup unavailable")
+    if cty_path.exists():
+        try:
+            cty.load(cty_path)
+            log(f"[cty.dat] Loaded {len(cty._prefixes)} prefixes"
+                f" + {len(cty._exact)} exact callsigns")
+        except Exception as exc:
+            log(f"[cty.dat] Load error: {exc} — entity lookup unavailable")
+    else:
+        log("[cty.dat] File not found — entity lookup unavailable")

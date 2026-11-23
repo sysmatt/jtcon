@@ -135,7 +135,7 @@ def test_reply_by_index(tui):
     store(tui, "CQ W1ABC FN42")
     store(tui, "CQ VK3XY QF22")
     lines = command(tui, "01")
-    assert lines[-1] == "[cmd] ► Reply sent to VK3XY [01]  msg='CQ VK3XY QF22'  → 127.0.0.1:2237"
+    assert lines[-1] == "[reply] ► Reply sent to VK3XY [01]  msg='CQ VK3XY QF22'  → 127.0.0.1:2237"
     assert replies(tui) == ["CQ VK3XY QF22"]
     command(tui, "1")
     assert len(replies(tui)) == 2
@@ -143,7 +143,7 @@ def test_reply_by_index(tui):
 
 def test_reply_by_callsign(tui):
     store(tui, "CQ VK3XY QF22")
-    assert command(tui, "vk3xy")[-1].startswith("[cmd] ► Reply sent to VK3XY [00]")
+    assert command(tui, "vk3xy")[-1].startswith("[reply] ► Reply sent to VK3XY [00]")
     assert command(tui, "ZL1AA")[-1] == "[cmd] ZL1AA not found in rolling buffer."
     assert command(tui, "42")[-1] == "[cmd] No CQ at index 42."
 
@@ -152,9 +152,9 @@ def test_stale_reply_warns(tui, clock):
     store(tui, "CQ VK3XY QF22")
     clock[0] += STALE_REPLY_S + 5
     lines = command(tui, "0")
-    assert lines[-2] == ("[cmd] Warning: VK3XY last heard 2m05s ago"
+    assert lines[-2] == ("[reply] Warning: VK3XY last heard 2m05s ago"
                          " — WSJT-X may no longer have that decode.")
-    assert lines[-1].startswith("[cmd] ► Reply sent to VK3XY")
+    assert lines[-1].startswith("[reply] ► Reply sent to VK3XY")
 
 
 def test_unknown_command(tui):

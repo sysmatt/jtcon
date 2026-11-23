@@ -2,7 +2,7 @@
 
 import pytest
 
-from jtcon.core.cty import _strip_overrides
+from jtcon.core.cty import WAE_DXCC_PARENTS, CtyDat, _strip_overrides
 from jtcon.core.decode import _entity_info
 
 
@@ -72,8 +72,37 @@ def test_strip_overrides():
 
 def test_entity_info_shape(cty):
     assert _entity_info(cty, "VK3XY") == {
-        "primary_prefix": "VK", "entity": "Australia", "cq_zone": 30,
+        "primary_prefix": "VK", "dxcc": "VK", "entity": "Australia", "cq_zone": 30,
         "itu_zone": 59, "continent": "OC",
     }
     assert _entity_info(cty, None) == {}
     assert _entity_info(cty, "Q0ZZZ") == {}
+
+
+@pytest.mark.parametrize("call, prefix, dxcc", [
+    ("IG9ABC", "*IG9", "I"),          # African Italy
+    ("IT9XYZ", "*IT9", "I"),          # Sicily
+    ("TA1AB",  "*TA1", "TA"),         # European Turkey
+    ("4U1VIC", "OE",   "OE"),         # an exact entry: Vienna counts as Austria
+    ("4U1UN",  "4U1U", "4U1U"),       # the UN in New York is an entity of its own
+    ("I1ABC",  "I",    "I"),
+])
+def test_a_wae_entity_counts_as_its_dxcc_parent(cty, call, prefix, dxcc):
+    e = cty.lookup(call)
+    assert (e["primary_prefix"], e["dxcc"]) == (prefix, dxcc)
+
+
+def test_every_wae_entity_has_a_parent(cty):
+    wae = {e["primary_prefix"].upper(): e["dxcc"] for e in cty.entities
+           if e["primary_prefix"].startswith("*")}
+    assert wae == WAE_DXCC_PARENTS
+    assert len(cty.entities) - len(cty.dxcc_entities()) == len(wae) == 6
+
+
+def test_an_unlisted_wae_entity_goes_to_the_prefix_that_starts_its_own():
+    c = CtyDat()
+    c._parse("Italy:  15:  28:  EU:   42.82:   -12.58:    -1.0:  I:\n    I;\n"
+             "Somewhere:  15:  28:  EU:   42.82:   -12.58:    -1.0:  *IX9/z:\n    IX9;\n"
+             "Nowhere:  15:  28:  EU:   42.82:   -12.58:    -1.0:  *Q9:\n    Q9;\n")
+    assert c.lookup("IX9AB")["dxcc"] == "I"
+    assert c.lookup("Q9AB")["dxcc"] == "*Q9"

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+import jtcon.core.cty
 import jtcon.core.decode
 import jtcon.core.qrz
 import jtcon.tui.render
@@ -55,6 +56,16 @@ def no_real_qrz(monkeypatch, tmp_path):
     monkeypatch.setattr(jtcon.core.qrz, "QRZLOG_INI", tmp_path / "no-qrzlog.ini")
     monkeypatch.setattr(jtcon.core.qrz, "QRZ_DATA_DIR", tmp_path / "qrz-data")
     monkeypatch.delenv("QRZ_API_KEY", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def no_cty_download(monkeypatch):
+    """The cty.dat fixture is never stale, and no test may download over it."""
+    monkeypatch.setattr(jtcon.core.cty, "CTY_MAX_AGE_DAYS", 10**6)
+
+    def no_download(path):
+        raise OSError("tests never download cty.dat")
+    monkeypatch.setattr(jtcon.core.cty, "download_cty", no_download)
 
 
 class FakeHamdat:

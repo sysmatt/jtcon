@@ -53,6 +53,13 @@ def test_status_by_confirm_sources():
     assert wanted == [Hit("WAS", "MA", WORKED, "MA")]
 
 
+def test_a_wae_station_is_judged_by_its_dxcc_parent():
+    lb = Logbook([qso(call="I1ABC", dxcc="I", confirmations={"lotw"})])
+    sicily = spot("IT9XYZ", state=None, primary_prefix="*IT9", dxcc="I", entity="Sicily")
+    hits, wanted = judge(build_rules([spec("dxcc")]), sicily, lb)
+    assert [(h.detail, h.status) for h in hits] == [("I", CONFIRMED)] and wanted == []
+
+
 def test_add_matches_rebuild():
     q = qso(state="TX", dxcc="K", cqz=5, ituz=7, grid="EM12", confirmations={"lotw"})
     for key in ("dxcc", "cqz", "ituz", "country", "was", "5bwas", "grid"):
