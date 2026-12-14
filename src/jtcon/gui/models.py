@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QFont
 
 from jtcon.core.wanted import MARKS
 from jtcon.tui.render import _status_columns
+from jtcon.ui.columns import column_help
 from jtcon.ui.wanted import WantedRows, columns, wanted_colour, why
 
 DECODE_ROWS = 5000      # decodes kept
@@ -142,8 +143,11 @@ class DecodeModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(self.cols)
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
-        if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
-            return self.cols[section][1]
+        if orientation == Qt.Orientation.Horizontal and 0 <= section < len(self.cols):
+            if role == Qt.ItemDataRole.DisplayRole:
+                return self.cols[section][1]
+            if role == Qt.ItemDataRole.ToolTipRole:
+                return column_help(*self.cols[section]) or None
         return None
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
@@ -245,8 +249,11 @@ class WantedModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(self.cols)
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
-        if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
-            return self.cols[section][1]
+        if orientation == Qt.Orientation.Horizontal and 0 <= section < len(self.cols):
+            if role == Qt.ItemDataRole.DisplayRole:
+                return self.cols[section][1]
+            if role == Qt.ItemDataRole.ToolTipRole:
+                return column_help(*self.cols[section]) or None
         return None
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):

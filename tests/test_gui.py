@@ -1654,3 +1654,17 @@ def test_the_settings_lists(window, tmp_path):
     text = conf.read_text()
     assert 'calls = ["K9XX", "w1abc"]   # the club' in text
     assert '[[wanted]]\nrule = "message"\npatterns = ["\\\\bQRP\\\\b"]' in text
+
+
+def test_column_headers_explain_themselves(window):
+    win = window()
+    win.engine.datagram_received(pk.decode("CQ VK3XY QF22"), ADDR)
+    for model in (win.wanted.wanted, win.decodes.decodes):
+        tips = {label: model.headerData(i, Qt.Orientation.Horizontal, Qt.ItemDataRole.ToolTipRole)
+                for i, (_, label) in enumerate(model.cols)}
+        assert all(tips.values()), [label for label, tip in tips.items() if not tip]
+    tips = {label: win.wanted.wanted.headerData(i, Qt.Orientation.Horizontal,
+                                                Qt.ItemDataRole.ToolTipRole)
+            for i, (_, label) in enumerate(win.wanted.wanted.cols)}
+    assert tips["×"].startswith("How many times it's been heard calling CQ")
+    assert tips["DXCC"].startswith("DXCC award: ✅ confirmed")

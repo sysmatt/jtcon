@@ -153,7 +153,7 @@ HELP = """\
   Tab        focus the table; then Enter answers and i ignores
   Mouse      a click selects, a double-click answers
 
-  QSO        📣 calling CQ (📣DX: CQ DX)   🤝 answering a CQ   📶 sending reports   👋 signing off
+{columns}
 
 [b]Decodes[/b]
   PgUp PgDn  scroll back          Esc  back to the newest
@@ -171,6 +171,28 @@ HELP = """\
   quit, Ctrl-Q     quit
 
 Esc or F1 closes this."""
+
+
+def _column_lines() -> str:
+    """The Wanted table's columns, one line each (wrapped), for HELP."""
+    from textwrap import wrap
+    from jtcon.ui.columns import COLUMN_HELP, RULE_HELP
+    rows = [("##", "idx"), ("Call", "call"), ("QSO", "qso"), ("Entity", "entity"),
+            ("CQz ITUz", None), ("ct", "ct"), ("ST", "st"), ("Grid", "grid"), ("dB", "db"),
+            ("Seen", "seen"), ("×", "count"), ("days", "days"), ("DXCC, WAS…", "rule"),
+            ("QRZ", "qrz"), ("LoW", "lotw"), ("Wanted", "why")]
+    out = ["  [b]Columns[/b]"]
+    for label, key in rows:
+        text = ("CQ and ITU zones" if key is None
+                else RULE_HELP.format(label="That rule's") if key == "rule"
+                else COLUMN_HELP[key])
+        lines = wrap(text, 74)
+        out.append(f"  {label:<11}{lines[0]}")
+        out += [f"  {'':<11}{line}" for line in lines[1:]]
+    return "\n".join(out)
+
+
+HELP = HELP.replace("{columns}", _column_lines())
 
 
 class HelpScreen(ModalScreen):
