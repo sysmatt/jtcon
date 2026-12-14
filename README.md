@@ -239,7 +239,8 @@ CMD>
 
 - **QSO** shows where each station is in a QSO, from its own latest message: 📣
   calling CQ, 🤝 answering a CQ, 📶 sending reports, 👋 signing off.  👋 means it
-  will probably be free in a cycle or two.
+  will probably be free in a cycle or two.  A directed CQ shows who it's for:
+  📣DX for CQ DX (in bold cyan), 📣POTA, 📣NA and so on.
 - **Answer without leaving the command line:** ↑↓ select a station, then Enter on
   an empty `CMD>` line answers it.  A double-click answers too; a single click only
   selects.  Ctrl-S changes the sort order (last heard, SNR, call, entity).

@@ -153,7 +153,7 @@ HELP = """\
   Tab        focus the table; then Enter answers and i ignores
   Mouse      a click selects, a double-click answers
 
-  QSO        📣 calling CQ   🤝 answering a CQ   📶 sending reports   👋 signing off
+  QSO        📣 calling CQ (📣DX: CQ DX)   🤝 answering a CQ   📶 sending reports   👋 signing off
 
 [b]Decodes[/b]
   PgUp PgDn  scroll back          Esc  back to the newest

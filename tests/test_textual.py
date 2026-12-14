@@ -174,6 +174,14 @@ def test_wanted_table_shows_the_qso_stage(make_engine):
                           ("W1ABC VK3XY RR73", "👋"), ("CQ VK3XY QF22", "📣")):
             await hear(app, pilot, msg)
             assert stage() == mark
+        await hear(app, pilot, "CQ DX VK3XY QF22")
+        assert stage() == "📣DX"
+        row = app.wanted.source.rows()[0]
+        assert row.cq_dx and str(app.wanted.get_row_at(0)[2].style) == "bold cyan"
+        await hear(app, pilot, "CQ POTA VK3XY QF22")
+        assert stage() == "📣POTA" and not app.wanted.source.rows()[0].cq_dx
+        await hear(app, pilot, "W1ABC VK3XY QF22")
+        assert stage() == "🤝"                                  # no longer calling CQ DX
     run(make_engine, test)
 
 

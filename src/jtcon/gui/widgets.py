@@ -457,7 +457,7 @@ class WantedView(Table):
         self.horizontalHeader().setSortIndicator(keys.index(key) if key in keys else -1, order)
 
     # Widths from typical contents, in characters; columns can be dragged wider.
-    _WIDTHS = {"idx": 3, "call": 10, "qso": 3, "entity": 22, "cqz": 4, "ituz": 4, "ct": 3,
+    _WIDTHS = {"idx": 3, "call": 10, "qso": 6, "entity": 22, "cqz": 4, "ituz": 4, "ct": 3,
                "st": 3, "grid": 6, "db": 4, "seen": 6, "count": 3, "days": 5, "qrz": 4,
                "lotw": 4}
 

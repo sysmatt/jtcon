@@ -16,7 +16,7 @@ _STYLES = {"red": "bold red", "yellow": "bold yellow", "magenta": "bold magenta"
 
 def cells(row, cols: list, cfg, now: float) -> list:
     """*row*'s values, styled: the call and reasons in its colour, a changed
-    row's index reversed, days dim."""
+    row's index reversed, days dim, a CQ DX bold cyan."""
     style = _STYLES[row.colour]
     out = []
     for (key, _), value in zip(cols, row.values(cfg, now)):
@@ -26,6 +26,8 @@ def cells(row, cols: list, cfg, now: float) -> list:
             value = Text(value, style="reverse" if row.changed else "")
         elif key == "days":
             value = Text(value, style="dim")
+        elif key == "qso" and row.cq_dx:
+            value = Text(value, style="bold cyan")
         out.append(value)
     return out
 

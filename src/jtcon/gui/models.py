@@ -261,12 +261,14 @@ class WantedModel(QAbstractTableModel):
                 return COLOURS[row.colour]
             if key == "idx" and row.changed:
                 return QColor("black")
+            if key == "qso" and row.cq_dx:
+                return COLOURS["cyan"]
             return COLOURS["dim"] if key == "days" else None
         if role == Qt.ItemDataRole.BackgroundRole:
             # A row that just changed: its index lights up for a moment.
             return COLOURS[row.colour] if key == "idx" and row.changed else None
         if role == Qt.ItemDataRole.FontRole:
-            return self._bold if key in ("call", "why") else None
+            return self._bold if key in ("call", "why") or (key == "qso" and row.cq_dx) else None
         if role == Qt.ItemDataRole.ToolTipRole:
             return " · ".join(h.mark() for h in row.station.wanted) or None
         if role == Qt.ItemDataRole.TextAlignmentRole and key in _RIGHT:

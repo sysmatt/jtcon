@@ -51,7 +51,7 @@ KEYS_HELP = """\
 <h3>Wanted table</h3>
 <table cellspacing="6">
 <tr><td><b>Ctrl-S</b>, or click a header</td><td>sort: last heard, SNR, call, entity (again: reversed)</td></tr>
-<tr><td>QSO column</td><td>📣 calling CQ &nbsp; 🤝 answering a CQ &nbsp; 📶 sending reports
+<tr><td>QSO column</td><td>📣 calling CQ (📣DX: CQ DX) &nbsp; 🤝 answering a CQ &nbsp; 📶 sending reports
  &nbsp; 👋 signing off</td></tr>
 </table>
 <h3>Decodes</h3>

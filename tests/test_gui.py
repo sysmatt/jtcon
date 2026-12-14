@@ -466,6 +466,17 @@ def test_the_wanted_table_shows_only_wanted_stations(window):
     assert wanted(win)[0]["QSO"] == "📶"
 
 
+def test_a_cq_dx_stands_out_in_the_qso_column(window):
+    win = window()
+    win.engine.datagram_received(pk.decode("CQ DX VK3XY QF22"), ADDR)
+    assert wanted(win)[0]["QSO"] == "📣DX"
+    assert wanted_cell(win, 0, "QSO", Qt.ItemDataRole.ForegroundRole) == COLOURS["cyan"]
+    assert wanted_cell(win, 0, "QSO", Qt.ItemDataRole.FontRole).bold()
+    win.engine.datagram_received(pk.decode("CQ NA VK3XY QF22"), ADDR)
+    assert wanted(win)[0]["QSO"] == "📣NA"
+    assert wanted_cell(win, 0, "QSO", Qt.ItemDataRole.ForegroundRole) is None
+
+
 def test_a_changed_row_lights_up_for_a_moment(window):
     win = window()
     win.engine.datagram_received(pk.decode("CQ VK3XY QF22"), ADDR)

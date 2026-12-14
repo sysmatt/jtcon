@@ -57,6 +57,18 @@ class Row:
         self.entity    = (result.entity_info or {}).get("entity", "")
 
     @property
+    def cq_to(self) -> str:
+        """Who its CQ asks for, while it's calling CQ: "DX" for CQ DX, "POTA"
+        for CQ POTA, "" for a plain CQ."""
+        if self.station.stage != STAGE_CQ or not self.result.is_cq:
+            return ""
+        return self.result.modifier or ""
+
+    @property
+    def cq_dx(self) -> bool:
+        return self.cq_to == "DX"
+
+    @property
     def colour(self) -> str:
         return wanted_colour(self.result, self.station.wanted)
 
@@ -71,7 +83,7 @@ class Row:
         cells = [
             f"{self.station.idx:02d}",
             self.call,
-            STAGE_MARKS.get(self.station.stage, ""),
+            STAGE_MARKS.get(self.station.stage, "") + self.cq_to,
             ei.get("entity", ""),
             str(ei.get("cq_zone", "")),
             str(ei.get("itu_zone", "")),
