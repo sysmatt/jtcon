@@ -112,6 +112,17 @@ For DXCC and the zones this is enough.  For WAS and 5BWAS, also turn on
 QRZ only gets LoTW confirmations when you run the import, so jtcon's LoTW
 confirmations are as fresh as your last import on QRZ.
 
+They are also a best guess for WAS and 5BWAS.  QRZ records only that LoTW
+confirmed a QSO, not which state LoTW credited.  jtcon takes the state from the
+FCC database, QRZ's `CNTY`, or QRZ's `STATE`, and these can disagree with LoTW:
+- QRZ's `STATE` is sometimes simply wrong.
+- QRZ gives portables like W1AW/4 their home state.
+- A station that has moved since the QSO is in the FCC database under its new state.
+- LoTW gives no credit at all when the other station's LoTW location has no state.
+
+Checked against one LoTW account, QRZ alone got several 5-Band WAS cells wrong.
+With [LoTW's own download](#lotw) on as well, every cell matched LoTW.
+
 The QRZ download is just another log.  The same QSO in your WSJT-X log and in
 the download is counted once, with the confirmations from both.
 

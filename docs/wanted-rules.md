@@ -56,7 +56,7 @@ may be worth working this station, or chasing that confirmation.
 
 | Rule | Shown as | Wants | Needs |
 |---|---|---|---|
-| `dxcc` | `DXCC` | A DXCC entity.  cty.dat's WAE-only entities count as their DXCC entity: Sicily (IT9) and African Italy (IG9) as Italy (I) | |
+| `dxcc` | `DXCC` | A DXCC entity.  cty.dat's WAE-only entities count as their DXCC entity: Sicily (IT9) and African Italy (IG9) as Italy (I).  KG4 is Guantanamo Bay only with a two-letter suffix (KG4AB); KG4ABC is a US call | |
 | `cqz` | `CQZ` | A CQ zone (WAZ) | |
 | `ituz` | `ITUZ` | An ITU zone | |
 | `country` | `CTRY` | A country name | |

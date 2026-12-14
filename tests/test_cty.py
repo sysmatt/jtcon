@@ -106,3 +106,15 @@ def test_an_unlisted_wae_entity_goes_to_the_prefix_that_starts_its_own():
              "Nowhere:  15:  28:  EU:   42.82:   -12.58:    -1.0:  *Q9:\n    Q9;\n")
     assert c.lookup("IX9AB")["dxcc"] == "I"
     assert c.lookup("Q9AB")["dxcc"] == "*Q9"
+
+
+@pytest.mark.parametrize("call, dxcc", [
+    ("KG4AB",    "KG4"),          # two letters: Guantanamo Bay
+    ("KG4NE",    "KG4"),          # cty.dat's own exact entry
+    ("KG4ABC",   "K"),            # three letters: a US call
+    ("KG4BLR/P", "K"),
+    ("KG4A",     "K"),            # one letter: a US call
+    ("W1ABC/KG4", "KG4"),         # operating from Guantanamo
+])
+def test_kg4_is_guantanamo_only_with_a_two_letter_suffix(cty, call, dxcc):
+    assert cty.lookup(call)["dxcc"] == dxcc

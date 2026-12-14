@@ -131,6 +131,11 @@ read it.
 
 If your QRZ logbook is linked to LoTW, this also brings in your LoTW
 confirmations (see [Online logbooks](docs/online-logbooks.md#lotw-confirmations-through-qrz)).
+With QRZ alone, though, LoTW confirmations are a best guess.  QRZ copies only
+LoTW's yes or no for each QSO, not the state or entity LoTW credited.  jtcon
+has to work those out from QRZ's own fields and the FCC database, and they
+are sometimes wrong.  Checked against one LoTW account, QRZ alone got several
+5-Band WAS cells wrong; with step 2b, every cell matched LoTW.
 
 **2b. Add LoTW** (optional, but recommended if you chase WAS or 5-Band WAS).
 Only LoTW's own QSLs say which state LoTW credits.  In the config file:

@@ -42,6 +42,12 @@ WAE_DXCC_PARENTS = {"*4U1V": "OE", "*GM/S": "GM", "*IG9": "I", "*IT9": "I",
                     "*JW/B": "JW", "*TA1": "TA"}
 
 
+# KG4 is Guantanamo Bay only with a two-letter suffix (KG4AB); KG4 with one or
+# three letters (KG4A, KG4ABC) is an ordinary US call.  cty.dat lists KG4 as a
+# prefix of Guantanamo, so lookup() puts the others back in the US.
+_US_KG4_RE = re.compile(r"KG4(?:[A-Z]|[A-Z]{3})")
+
+
 _PORTABLE_SUFFIXES = frozenset({"P", "M", "MM", "AM", "QRP", "QRPP", "A", "B"})
 
 
@@ -125,6 +131,8 @@ class CtyDat:
         if not parts:
             return None
         if len(parts) == 1:
+            if _US_KG4_RE.fullmatch(parts[0]) and "K" in self._by_prefix:
+                return dict(self._by_prefix["K"])
             return self._prefix_match(parts[0])
         # Compound call such as KH6/W1ABC or W1ABC/VP2E: the shorter part is
         # the location prefix and decides the entity.
