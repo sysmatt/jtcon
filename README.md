@@ -23,7 +23,9 @@ CMD> 01
 - **Your logs:** the WSJT-X log is found automatically; add any other ADIF files.
   They reload the moment they change.
 - **Online logbooks:** jtcon can download your QRZ logbook for its confirmations,
-  keep daily backups of it, and upload each QSO you log.
+  keep daily backups of it, and upload each QSO you log.  It can also download
+  your LoTW QSLs, with the state LoTW credits for WAS.  With QRZ linked to LoTW,
+  that covers the whole round trip: see [Getting QSOs to LoTW](#getting-qsos-to-lotw).
 - **In WSJT-X:** wanted stations are highlighted in the Band Activity window, and
   you can answer any station from jtcon's command line.
 - **Alerts:** the terminal bell, a script of your own, or a push notification
@@ -36,7 +38,7 @@ CMD> 01
 |---|---|
 | [Configuration](docs/configuration.md) | The config file, profiles, every setting, and the command-line options |
 | [Wanted rules](docs/wanted-rules.md) | Each rule, confirmations, watchlist files, and what the marks mean |
-| [Online logbooks](docs/online-logbooks.md) | QRZ download, backups and uploads |
+| [Online logbooks](docs/online-logbooks.md) | QRZ download, backups and uploads; LoTW QSL download |
 | [Migrating from v2](docs/migrating-from-v2.md) | Every v2 option and what replaced it |
 
 ## Install
@@ -129,6 +131,30 @@ read it.
 
 If your QRZ logbook is linked to LoTW, this also brings in your LoTW
 confirmations (see [Online logbooks](docs/online-logbooks.md#lotw-confirmations-through-qrz)).
+
+**2b. Add LoTW** (optional, but recommended if you chase WAS or 5-Band WAS).
+Only LoTW's own QSLs say which state LoTW credits.  In the config file:
+
+```toml
+[inputs.lotw]
+enabled  = true
+username = "N0CALL"      # your LoTW login
+password = "secret"
+```
+
+The password is another reason to keep the file private.
+
+#### Getting QSOs to LoTW
+
+jtcon doesn't upload to LoTW itself: LoTW only takes uploads signed with your
+LoTW certificate, which is TQSL's job.  If your QRZ logbook is linked to LoTW,
+you don't need TQSL for this.  With `upload = true` under `[actions.qrz]` and
+`[inputs.lotw]` on, the whole round trip is:
+
+1. You log a QSO in WSJT-X; jtcon uploads it to your QRZ logbook.
+2. QRZ sends it on to LoTW, signed with the LoTW certificate you gave QRZ (QRZ's
+   LoTW export; see [Online logbooks](docs/online-logbooks.md#lotw-confirmations-through-qrz)).
+3. jtcon downloads the LoTW QSL when the other station confirms, and counts it.
 
 **3. Choose your rules.**  Further down the file, the `[[wanted]]` entries pick
 what you're chasing.  Remove the `#` from the ones you want, such as `was` or
@@ -257,7 +283,7 @@ on its own (on a second screen, say), and lock them again.  The View menu brings
 closed, and "Reset window layout" starts afresh.
 
 The Rules menu (or F6) switches rules on and off for the session, and has the
-scope (F7) and show (F8) switches; the Logbook menu runs a QRZ sync.
+scope (F7) and show (F8) switches; the Logbook menu syncs QRZ and LoTW.
 
 **File › Settings** (Ctrl-,) edits the config file's settings, a page per
 subject, each with its explanation and default, and the Wanted rules: add,
@@ -336,6 +362,7 @@ select text.
 | `~/.config/jtcon/config.toml` | Your settings, and `profiles/` beside it |
 | `~/.jtcon_cty.dat` | The [Big CTY](https://www.country-files.com/) prefix file.  Downloaded on first run and refreshed when it's over 30 days old |
 | `~/.local/share/jtcon/qrz/` | QRZ logbook backups and uploads waiting to be sent, if you use QRZ |
+| `~/.local/share/jtcon/lotw/` | Your LoTW QSLs, if you use LoTW |
 
 ## Limits
 

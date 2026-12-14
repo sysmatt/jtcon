@@ -202,8 +202,30 @@ What the QSLs change:
   that confirmation would otherwise have counted.
 - A QSL for a QSO that isn't in any of your other logs still counts.
 
+### Getting your QSOs to LoTW
+
 jtcon doesn't upload to LoTW.  Uploads have to be signed with your LoTW
-certificate, which is TQSL's job.
+certificate, which is TQSL's job.  If your QRZ logbook is linked to LoTW, QRZ
+does that for you, and this config covers the whole round trip without TQSL:
+
+```toml
+[inputs.qrz]
+enabled = true
+api_key = "XXXX-XXXX-XXXX-XXXX"
+
+[actions.qrz]
+upload  = true                  # 1. each QSO you log goes to QRZ
+
+[inputs.lotw]                   # 3. LoTW's QSLs come back, with their states
+enabled  = true
+username = "N0CALL"
+password = "secret"
+```
+
+Step 2 is QRZ's: its LoTW export sends your QSOs on to LoTW, signed with the
+certificate you gave QRZ (see [LoTW confirmations through QRZ](#lotw-confirmations-through-qrz)).
+If you upload with TQSL instead, or another logger does, `[inputs.lotw]` works
+the same.
 
 ### If you used qrzlog with v2
 
