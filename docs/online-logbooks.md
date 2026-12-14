@@ -6,9 +6,9 @@ jtcon can work with your logbook on an online service:
   keep a dated backup copy every day.
 - **Upload** each QSO you log in WSJT-X, as you log it.
 
-[QRZ](https://www.qrz.com) is the first logbook jtcon supports, and more may follow.
-The `sync` command and the background refresh are written so other services can
-join them.
+jtcon supports [QRZ](https://www.qrz.com) (download and upload) and
+[LoTW](https://lotw.arrl.org) (download).  The `sync` command and the background
+refresh cover both.
 
 ## QRZ
 
@@ -93,7 +93,8 @@ If your QRZ logbook is linked to your LoTW account, QRZ can export your QSOs to
 LoTW and import the LoTW confirmations back into your QRZ logbook.  QRZ records each
 confirmation in the QSO (`LOTW_QSL_RCVD = Y`), so it arrives with jtcon's next QRZ
 download, and every rule counting `lotw` sees it.  That includes the default rules.
-You don't need to download from LoTW yourself.
+For DXCC and the zones this is enough.  For WAS and 5BWAS, also turn on
+[LoTW](#lotw): only LoTW's own download says which state LoTW credits.
 
 1. In your QRZ logbook, run the **LoTW export**, which sends your new QSOs to LoTW.
 2. Then run the **LoTW import**, which brings LoTW's confirmations into your QRZ
@@ -155,6 +156,54 @@ The QSO is saved in `pending-uploads.adif` in the same folder, and sent:
 Sending a QSO twice is harmless: QRZ recognises the duplicate.  A QSO that QRZ
 refuses outright (bad data, say) isn't retried, because sending it again won't
 change the answer; jtcon shows QRZ's reason instead.
+
+## LoTW
+
+jtcon downloads your LoTW QSLs with their details.  Each QSL comes with the
+confirming station's location as their LoTW station location gives it, and the
+state there is the one LoTW credits for WAS.  jtcon uses it in place of any other
+state for that QSO.  Without it, a QSO's state comes from the FCC database or
+your logs, which can be wrong; see
+[Wanted rules](wanted-rules.md#award-rules).
+
+```toml
+[inputs.lotw]
+enabled  = true
+username = "N0CALL"             # your LoTW login
+password = "secret"
+```
+
+The username and password can come from the `LOTW_USERNAME` and `LOTW_PASSWORD`
+environment variables instead.  If the password is in the config file, keep the
+file private (`chmod 600 ~/.config/jtcon/config.toml`); jtcon warns if other
+users can read it.  `--show-config` shows the password as `****`, and a new
+profile doesn't copy it.
+
+The first start downloads all your QSLs in the background; LoTW can take a
+minute or two.  After that, jtcon asks every hour (`refresh_minutes`) for the
+QSLs that arrived since the newest one it has, and `sync` asks straight away:
+
+```
+[lotw] Full download: 1530 QSLs saved to lotw-qsls.adif
+[lotw] 2 new QSLs
+[lotw] New QSLs: WM5S 10m (MS), VK3XY 20m
+[wanted] ✅ Now confirmed: 5BWAS MS/10m
+```
+
+`sync full` downloads everything again.  The QSLs are kept in
+`~/.local/share/jtcon/lotw/lotw-qsls.adif` (`dir`), so they count even when LoTW
+can't be reached, and `--list-missing` uses them.
+
+What the QSLs change:
+- A QSO LoTW confirmed is in the state LoTW gives, even where QRZ or the FCC
+  database says otherwise.
+- A QSL whose station location has no US state gives no WAS or 5BWAS credit,
+  just as on LoTW: the QSO counts as worked (❓), not confirmed.  QRZ's copy of
+  that confirmation would otherwise have counted.
+- A QSL for a QSO that isn't in any of your other logs still counts.
+
+jtcon doesn't upload to LoTW.  Uploads have to be signed with your LoTW
+certificate, which is TQSL's job.
 
 ### If you used qrzlog with v2
 

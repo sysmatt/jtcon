@@ -22,6 +22,7 @@ from jtcon.core.cty import CTY_DAT_DEFAULT
 from jtcon.core.hamdat import HAMDAT_DB_DEFAULT
 from jtcon.core.messages import _CALLSIGN_RE
 from jtcon.core.patterns import _PLAIN_CALL_RE, inline_patterns
+import jtcon.core.lotw as _lotw
 import jtcon.core.qrz as _qrz
 
 
@@ -145,11 +146,22 @@ class QrzConfig:
 
 
 @dataclass
+class LotwConfig:
+    enabled:         bool        = False
+    username:        str | None  = None   # else LOTW_USERNAME
+    password:        str | None  = None   # else LOTW_PASSWORD
+    password_file:   Path | None = None   # the config file that set password
+    dir:             Path        = field(default_factory=lambda: _lotw.LOTW_DATA_DIR)
+    refresh_minutes: int         = 60
+
+
+@dataclass
 class InputsConfig:
     cty:    Path = CTY_DAT_DEFAULT
     adif:   list = field(default_factory=list)  # besides the auto-discovered WSJT-X log
     hamdat: Path = HAMDAT_DB_DEFAULT
     qrz:    QrzConfig = field(default_factory=QrzConfig)
+    lotw:   LotwConfig = field(default_factory=LotwConfig)
 
 
 @dataclass
@@ -223,12 +235,19 @@ class Config:
                "refresh_minutes": q.refresh_minutes}
         if q.api_key:
             qrz["api_key"] = "****" + q.api_key[-4:]     # never print the key itself
+        lw = self.inputs.lotw
+        lotw = {"enabled": lw.enabled, "dir": str(lw.dir),
+                "refresh_minutes": lw.refresh_minutes}
+        if lw.username:
+            lotw["username"] = lw.username
+        if lw.password:
+            lotw["password"] = "****"                    # nor any of the password
         return {
             "udp":     {"host": self.udp.host, "port": self.udp.port, "proxy": list(self.udp.proxy)},
             "display": vars(self.display).copy(),
             "scope":   vars(self.scope).copy(),
             "inputs":  {"cty": str(self.inputs.cty), "adif": [str(p) for p in self.inputs.adif],
-                        "hamdat": str(self.inputs.hamdat), "qrz": qrz},
+                        "hamdat": str(self.inputs.hamdat), "qrz": qrz, "lotw": lotw},
             "filters": vars(self.filters).copy(),
             "actions": actions,
             "wanted":  [{"rule": w.rule, "name": w.name, **_settings_out(w.settings)}
@@ -265,7 +284,9 @@ _SCHEMA = {
     "scope":   {"decodes": _choice("cq", "all")},
     "inputs":  {"cty": _PATH, "adif": [_PATH], "hamdat": _PATH,
                 "qrz": {"enabled": bool, "api_key": str, "dir": _PATH, "keep": int,
-                        "refresh_minutes": int}},
+                        "refresh_minutes": int},
+                "lotw": {"enabled": bool, "username": str, "password": str, "dir": _PATH,
+                         "refresh_minutes": int}},
     "filters": {"suppress_worked_within_days": int, "ignore": [_CALL]},
     "actions": {
         "highlight": {"enabled": bool, "background": _COLOR, "foreground": _COLOR},
@@ -446,12 +467,12 @@ def new_profile_text(name: str, source: str, day: str) -> str:
     )
 
 
-_API_KEY_LINE_RE = re.compile(r"^([ \t]*)api_key[ \t]*=.*$", re.MULTILINE)
+_SECRET_LINE_RE = re.compile(r"^([ \t]*)(api_key|password)[ \t]*=.*$", re.MULTILINE)
 
 
 def profile_from_config(text: str, name: str, source: str, day: str) -> str:
     """A new profile's text: *text* (the main config file) under a header
-    explaining profiles, with any api_key line commented out."""
+    explaining profiles, with any api_key or password line commented out."""
     header = (
         f'# Profile "{name}": copied from {source} on {day}.\n'
         f"# Use it with:  jtcon --profile {name}\n"
@@ -464,8 +485,8 @@ def profile_from_config(text: str, name: str, source: str, day: str) -> str:
         "# Check it with:  jtcon --show-config --profile " + name + "\n"
         "\n"
     )
-    body = _API_KEY_LINE_RE.sub(
-        lambda m: f"{m.group(1)}# api_key: set in {source}, not copied here", text)
+    body = _SECRET_LINE_RE.sub(
+        lambda m: f"{m.group(1)}# {m.group(2)}: set in {source}, not copied here", text)
     return header + body
 
 
@@ -488,6 +509,7 @@ def load_config(config_file: str | Path | None = None, profile: str | None = Non
         path = Path(config_file).expanduser()
         raw, sources = _load_layer(path), [path]
     key_file = path if _api_key(raw) else None
+    password_file = path if _lotw_password(raw) else None
     if profile:
         ppath = profile_path(profile, path)
         if not ppath.exists():
@@ -495,6 +517,8 @@ def load_config(config_file: str | Path | None = None, profile: str | None = Non
         layer = _load_layer(ppath)
         if _api_key(layer):
             key_file = ppath
+        if _lotw_password(layer):
+            password_file = ppath
         raw = merge(raw, layer)
         sources.append(ppath)
     if overrides:
@@ -506,6 +530,7 @@ def load_config(config_file: str | Path | None = None, profile: str | None = Non
     cfg = build_config(raw, wanted)
     cfg.sources = sources
     cfg.inputs.qrz.api_key_file = key_file
+    cfg.inputs.lotw.password_file = password_file
     return cfg
 
 
@@ -541,6 +566,10 @@ class Startup:
 
 def _api_key(layer: dict):
     return layer.get("inputs", {}).get("qrz", {}).get("api_key")
+
+
+def _lotw_password(layer: dict):
+    return layer.get("inputs", {}).get("lotw", {}).get("password")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -684,6 +713,15 @@ def build_config(raw: dict, wanted: str | None = None) -> Config:
         qrz["dir"] = Path(qrz["dir"])
     if not (qrz.get("api_key") or "").strip():
         qrz.pop("api_key", None)
+    lotw = dict(inp.get("lotw", {}))
+    if "refresh_minutes" in lotw and lotw["refresh_minutes"] < 1:
+        raise ConfigError(f"inputs.lotw.refresh_minutes must be 1 or more,"
+                          f" not {lotw['refresh_minutes']}")
+    if "dir" in lotw:
+        lotw["dir"] = Path(lotw["dir"])
+    for key in ("username", "password"):
+        if not (lotw.get(key) or "").strip():
+            lotw.pop(key, None)
 
     for port in udp.get("proxy", []):
         if not 0 < port < 65536:
@@ -698,7 +736,7 @@ def build_config(raw: dict, wanted: str | None = None) -> Config:
         inputs=InputsConfig(cty=path(inp.get("cty")) or CTY_DAT_DEFAULT,
                             adif=[Path(p) for p in inp.get("adif", [])],
                             hamdat=path(inp.get("hamdat")) or HAMDAT_DB_DEFAULT,
-                            qrz=QrzConfig(**qrz)),
+                            qrz=QrzConfig(**qrz), lotw=LotwConfig(**lotw)),
         wanted=specs,
         filters=FiltersConfig(**raw.get("filters", {})),
         actions=ActionsConfig(highlight=hl.get("enabled", True),
@@ -870,6 +908,14 @@ CONFIG_TEMPLATE = """\
 # keep    = 5                     # full downloads kept (one a day, UTC), each with
 #                                 # the updates file the refreshes append to
 # refresh_minutes = 15
+
+# [inputs.lotw]                   # your LoTW QSLs, with the state LoTW credits for WAS
+# enabled  = true
+# username = "N0CALL"             # your LoTW login; else LOTW_USERNAME
+# password = "secret"             # else LOTW_PASSWORD.  Keep this file private:
+#                                 #   chmod 600 ~/.config/jtcon/config.toml
+# dir      = "~/.local/share/jtcon/lotw"
+# refresh_minutes = 60            # how often to fetch new QSLs
 
 [filters]
 # A station worked within this many days isn't wanted again for what that QSO

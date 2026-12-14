@@ -79,6 +79,16 @@ FIELDS = {
     ("inputs", "qrz", "keep"): ("Downloads kept", "Full downloads kept, one a day."),
     ("inputs", "qrz", "refresh_minutes"): ("Refresh (minutes)", "How often to fetch what"
                                            " changed in the logbook."),
+    ("inputs", "lotw", "enabled"): ("Use my LoTW QSLs", "Download your LoTW QSLs, with the"
+                                    " state LoTW credits for WAS."),
+    ("inputs", "lotw", "username"): ("Username", "Your LoTW login.  Empty: the"
+                                     " LOTW_USERNAME environment variable."),
+    ("inputs", "lotw", "password"): ("Password", "Your LoTW password.  Empty: the"
+                                     " LOTW_PASSWORD environment variable.  It's saved in"
+                                     " the config file; keep that private."),
+    ("inputs", "lotw", "dir"): ("Folder", "Where the downloaded QSLs are kept."),
+    ("inputs", "lotw", "refresh_minutes"): ("Refresh (minutes)", "How often to fetch new"
+                                            " QSLs."),
     ("actions", "highlight", "enabled"): ("Highlight in WSJT-X", "Colour wanted stations in"
                                           " WSJT-X's Band Activity window."),
     ("actions", "highlight", "background"): ("Background", "The highlight's background."),
@@ -103,13 +113,17 @@ PAGES = [
     ("QRZ logbook", [("inputs", "qrz", "enabled"), ("inputs", "qrz", "api_key"),
                      ("actions", "qrz", "upload"), ("inputs", "qrz", "dir"),
                      ("inputs", "qrz", "keep"), ("inputs", "qrz", "refresh_minutes")]),
+    ("LoTW", [("inputs", "lotw", "enabled"), ("inputs", "lotw", "username"),
+              ("inputs", "lotw", "password"), ("inputs", "lotw", "dir"),
+              ("inputs", "lotw", "refresh_minutes")]),
     ("Actions", [("actions", "highlight", "enabled"), ("actions", "highlight", "background"),
                  ("actions", "highlight", "foreground"), ("actions", "ntfy", "topic"),
                  ("actions", "script", "on_wanted"), ("actions", "script", "on_log_reload"),
                  ("actions", "json_log", "file")]),
 ]
 
-_FOLDERS = {("inputs", "qrz", "dir")}
+_FOLDERS = {("inputs", "qrz", "dir"), ("inputs", "lotw", "dir")}
+_SECRETS = {("inputs", "lotw", "password")}             # typed, not shown
 _NEW_FILES = {("inputs", "cty"), ("actions", "json_log", "file")}   # may not exist yet
 
 
@@ -191,6 +205,8 @@ class Field:
             self.edit.setFixedHeight(self.edit.fontMetrics().height() * 4 + 12)
             return self._with_button("Add file…", self._add_file)
         self.edit = QLineEdit()
+        if self.keys in _SECRETS:
+            self.edit.setEchoMode(QLineEdit.EchoMode.Password)
         if kind is _PATH:
             return self._with_button("Browse…", self._browse)
         return self.edit

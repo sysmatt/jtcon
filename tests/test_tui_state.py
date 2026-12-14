@@ -337,5 +337,5 @@ def test_ignore_list_shows_where_each_came_from(make_tui):
 
 def test_sync_command(tui):
     assert command(tui, "sync now")[-1] == "[cmd] usage: sync [full]"
-    assert command(tui, "s")[-1] == ("[sync] Nothing to sync: QRZ is off (see [inputs.qrz]"
-                                     " and [actions.qrz]).")
+    assert command(tui, "s")[-1] == ("[sync] Nothing to sync: QRZ and LoTW are off (see"
+                                     " [inputs.qrz], [inputs.lotw] and [actions.qrz]).")

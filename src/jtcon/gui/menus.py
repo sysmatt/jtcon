@@ -405,13 +405,14 @@ class Menus:
 
     def _logbook(self, menu) -> None:
         self.sync = self._action(menu, "&Sync", lambda: self.engine.sync(False),
-                                 tip="Fetch what changed in the QRZ logbook; retry waiting uploads")
+                                 tip="Fetch what changed in the QRZ logbook and LoTW;"
+                                     " retry waiting uploads")
         self.sync_full = self._action(menu, "Sync, &full download", lambda: self.engine.sync(True),
-                                      tip="Download the whole QRZ logbook again")
+                                      tip="Download the whole QRZ logbook and all LoTW QSLs again")
         menu.aboutToShow.connect(self.show_logbook)
 
     def show_logbook(self) -> None:
-        on = self.engine.qrz is not None
+        on = self.engine.qrz is not None or self.engine.lotw is not None
         for action in (self.sync, self.sync_full):
             action.setEnabled(on)
 

@@ -23,6 +23,7 @@ from jtcon.core.events import (Fatal, InputReloaded, LogLine, Ready, SpotEvent,
 from jtcon.core.hamdat import HAMDAT_DB_DEFAULT, HamdatLookup
 from jtcon.core.inputs import AdifInput, PatternInput, StatesInput
 from jtcon.core.logbook import qso_from_logged
+from jtcon.core.lotw import LotwClient, LotwStore, LotwSync, password_file_warning, resolve_login
 from jtcon.core.messages import base_call, qso_stage
 from jtcon.core.patterns import inline_patterns
 from jtcon.core.qrz import (PENDING_FILE, QrzClient, QrzStore, QrzSync, key_file_warning,
@@ -119,6 +120,7 @@ class Engine:
         self.rules         = build_rules(config.wanted)
         self.adif_input    = None
         self.qrz           = None     # QrzSync, when the QRZ input or upload is on
+        self.lotw          = None     # LotwSync, when the LoTW input is on
         self.inputs: list  = []       # inputs watched for changes
         self.hamdat        = None
         self.json_fh       = None
@@ -179,6 +181,8 @@ class Engine:
         tasks = [asyncio.create_task(self._check_inputs_periodically())]
         if self.qrz:
             tasks.append(asyncio.create_task(self._qrz_periodically()))
+        if self.lotw:
+            tasks.append(asyncio.create_task(self._lotw_periodically()))
         try:
             await self._stopped.wait()
         finally:
@@ -252,19 +256,27 @@ class Engine:
             return self._fatal(f"[adif] File not found: {exc}")
 
         store = self._setup_qrz()
-        if adif_paths or store:
-            inp = AdifInput(adif_paths, self.cty, self.hamdat, log=log, qrz=store)
+        lotw = self._setup_lotw()
+        online = [(st, name) for st, name in ((store, "QRZ logbook"), (lotw, "LoTW QSL list"))
+                  if st]
+        if adif_paths or online:
+            inp = AdifInput(adif_paths, self.cty, self.hamdat, log=log, qrz=store, lotw=lotw)
             try:
                 self.logbook, self.calls = inp.load()
                 self.rebuild_rules()
                 for p in adif_paths:
                     log(f"[adif] Loaded: {p.name}")
-                if store and not store.files() and not adif_paths:
-                    log("[adif] No QSOs yet: the QRZ logbook loads after its first download")
+                saved = [name for st, name in online if st.files()]
+                waiting = [name for st, name in online if not st.files()]
+                if not adif_paths and not saved:
+                    log(f"[adif] No QSOs yet: the {' and the '.join(waiting)}"
+                        f" {'loads after its' if len(waiting) == 1 else 'load after their'}"
+                        " first download")
                 else:
-                    qrz = (" and the saved QRZ logbook" if store.files() else
-                           "; the QRZ logbook loads after its first download") if store else ""
-                    log(f"[adif] {self._qso_count()} across {len(adif_paths)} file(s){qrz}"
+                    extra = "".join(f" and the saved {name}" for name in saved)
+                    extra += "".join(f"; the {name} loads after its first download"
+                                     for name in waiting)
+                    log(f"[adif] {self._qso_count()} across {len(adif_paths)} file(s){extra}"
                         f" — {len(self.calls.worked_calls)} calls")
                 for rule in self.rules:
                     if isinstance(rule, AwardRule):
@@ -344,6 +356,27 @@ class Engine:
         n = len(self.qrz.pending)
         if n:
             log(f"[qrz] {n} upload{'s' * (n != 1)} waiting from last time — retrying now")
+        return store
+
+    def _setup_lotw(self):
+        """Make self.lotw when the LoTW input is on; return its LotwStore, or None."""
+        lcfg, log = self.config.inputs.lotw, self.log
+        if not lcfg.enabled:
+            return None
+        username, password = resolve_login(lcfg)
+        if not (username and password):
+            log("[lotw] No username or password: set them in [inputs.lotw], or"
+                " LOTW_USERNAME and LOTW_PASSWORD — LoTW is off")
+            return None
+        warning = password_file_warning(lcfg)
+        if warning:
+            log(warning)
+        store = LotwStore(lcfg.dir)
+        self.lotw = LotwSync(LotwClient(username, password), store, log)
+        first = "" if store.files() else " — the first download runs in the background"
+        state = self.lotw.describe()
+        log(f"[lotw] {state[0].upper()}{state[1:]}{first};"
+            f" refreshed every {lcfg.refresh_minutes} min")
         return store
 
     @staticmethod
@@ -463,15 +496,26 @@ class Engine:
             self.check_inputs()
             await asyncio.sleep(self.config.inputs.qrz.refresh_minutes * 60)
 
+    async def _lotw_periodically(self) -> None:
+        while True:
+            await asyncio.to_thread(self.lotw.refresh)
+            self.check_inputs()
+            await asyncio.sleep(self.config.inputs.lotw.refresh_minutes * 60)
+
     def sync(self, full: bool = False) -> None:
-        """The sync command: fetch what changed in the online logbook and retry
-        waiting uploads now (full: a fresh full download)."""
+        """The sync command: fetch what changed in the online logbooks (QRZ,
+        LoTW) and retry waiting uploads now (full: fresh full downloads)."""
+        if self.lotw:
+            self._background(self.lotw.refresh, full, False, then=self.check_inputs)
         if not self.qrz:
-            self.log("[sync] Nothing to sync: QRZ is off (see [inputs.qrz] and [actions.qrz]).")
+            if not self.lotw:
+                self.log("[sync] Nothing to sync: QRZ and LoTW are off (see [inputs.qrz],"
+                         " [inputs.lotw] and [actions.qrz]).")
             return
         if not self.qrz.store and (full or not self.qrz.pending):
-            self.log("[sync] Nothing to sync: no uploads are waiting, and the QRZ"
-                     " download is off (set enabled = true in [inputs.qrz]).")
+            if not self.lotw:
+                self.log("[sync] Nothing to sync: no uploads are waiting, and the QRZ"
+                         " download is off (set enabled = true in [inputs.qrz]).")
             return
         self._background(self._qrz_tick, full, False, then=self.check_inputs)
 

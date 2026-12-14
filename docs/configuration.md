@@ -133,6 +133,18 @@ Your QRZ logbook.  See [Online logbooks](online-logbooks.md).
 | `keep` | `5` | How many daily downloads to keep |
 | `refresh_minutes` | `15` | How often to fetch changes |
 
+### `[inputs.lotw]`
+
+Your LoTW QSLs.  See [Online logbooks](online-logbooks.md#lotw).
+
+| Setting | Default | |
+|---|---|---|
+| `enabled` | `false` | Download your LoTW QSLs and keep them up to date |
+| `username` | | Your LoTW login.  If it's not set here, jtcon uses the `LOTW_USERNAME` environment variable |
+| `password` | | Your LoTW password.  If it's not set here, jtcon uses the `LOTW_PASSWORD` environment variable.  Keep the config file private |
+| `dir` | `"~/.local/share/jtcon/lotw"` | Where the QSLs are kept |
+| `refresh_minutes` | `60` | How often to fetch new QSLs |
+
 ### `[filters]`
 
 | Setting | Default | |

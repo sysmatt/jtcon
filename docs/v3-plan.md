@@ -665,6 +665,9 @@ Done since: `--list-missing` (and `--json`) lists what each award rule still
 needs; `core/missing.py`.  Tests no longer download cty.dat over the fixture.
 cty.dat's WAE-only entities count toward DXCC as their parent (IG9/IT9 → I):
 `WAE_DXCC_PARENTS` in `core/cty.py`, and each cty.dat entry's `dxcc` field.
+WAS states: hamdat, then CNTY, then STATE (`logbook._us_state`).  LoTW download
+(`core/lotw.py`, `[inputs.lotw]`): QSLs with details; a QSL's state wins
+(`QSO.lotw_state`).  Not done: uploading to LoTW (needs TQSL to sign).
 
 Small loose ends, any time:
 - `BACKUPS_KEPT` (10, `config_edit.py`) could be a setting.

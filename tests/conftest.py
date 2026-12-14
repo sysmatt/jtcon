@@ -9,6 +9,7 @@ import pytest
 
 import jtcon.core.cty
 import jtcon.core.decode
+import jtcon.core.lotw
 import jtcon.core.qrz
 import jtcon.tui.render
 from jtcon.config import WantedSpec, build_config, check_layer
@@ -56,6 +57,15 @@ def no_real_qrz(monkeypatch, tmp_path):
     monkeypatch.setattr(jtcon.core.qrz, "QRZLOG_INI", tmp_path / "no-qrzlog.ini")
     monkeypatch.setattr(jtcon.core.qrz, "QRZ_DATA_DIR", tmp_path / "qrz-data")
     monkeypatch.delenv("QRZ_API_KEY", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def no_real_lotw(monkeypatch, tmp_path):
+    """No test may reach the real LoTW, or read a real login."""
+    monkeypatch.setattr(jtcon.core.lotw, "LOTW_REPORT_URL", "http://127.0.0.1:9/lotw")
+    monkeypatch.setattr(jtcon.core.lotw, "LOTW_DATA_DIR", tmp_path / "lotw-data")
+    monkeypatch.delenv("LOTW_USERNAME", raising=False)
+    monkeypatch.delenv("LOTW_PASSWORD", raising=False)
 
 
 @pytest.fixture(autouse=True)

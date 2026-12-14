@@ -10,7 +10,7 @@ from pathlib import Path
 from jtcon.core.adif import parse_adif
 from jtcon.core.calls import CallIndex
 from jtcon.core.hamdat import load_state_file
-from jtcon.core.logbook import Logbook, qso_from_adif
+from jtcon.core.logbook import Logbook, qso_from_adif, qso_from_lotw
 from jtcon.core.patterns import load_regex_patterns
 
 
@@ -57,23 +57,27 @@ class AdifInput(Input):
 
     With a QrzStore (*qrz*), the newest QRZ set is read too: its files join
     *paths*, so a refresh that writes one triggers a reload like any log edit.
+    A LotwStore (*lotw*) is read the same way, last, so that a QSL's state
+    (LoTW's) wins over the others'.
     """
     name = "adif"
 
-    def __init__(self, paths, cty, hamdat, log=None, qrz=None):
-        self.qrz = qrz
+    def __init__(self, paths, cty, hamdat, log=None, qrz=None, lotw=None):
+        self.qrz, self.lotw = qrz, lotw
         super().__init__(paths)
         self.cty, self.hamdat = cty, hamdat
         self.log = log or (lambda m: None)
         self.extra: list = []
         self._cache: dict = {}              # path -> (mtime, [QSO])
         self._qrz_cache: tuple = ({}, [])   # (QRZ file mtimes, [QSO])
+        self._lotw_cache: tuple = ({}, [])  # (LoTW file mtimes, [QSO])
         self._file_mtimes: dict = {}
         self.files_changed = True           # did the last load see an ADIF file change?
 
     @property
     def paths(self) -> list:
-        return self.files + (self.qrz.files() if self.qrz else [])
+        return (self.files + (self.qrz.files() if self.qrz else [])
+                + (self.lotw.files() if self.lotw else []))
 
     @paths.setter
     def paths(self, value) -> None:
@@ -93,6 +97,14 @@ class AdifInput(Input):
         qsos = [qso_from_adif(fields, self.cty, self.hamdat, "qrz")
                 for fields, _ in self.qrz.records().values()]
         self._qrz_cache = (stamp, qsos)
+        return qsos
+
+    def _lotw_qsos(self) -> list:
+        stamp = mtimes(self.lotw.files())
+        if self._lotw_cache[0] == stamp and stamp:
+            return self._lotw_cache[1]
+        qsos = [qso_from_lotw(fields, self.cty) for fields in self.lotw.records()]
+        self._lotw_cache = (stamp, qsos)
         return qsos
 
     def _file_qsos(self, path: Path) -> list:
@@ -122,6 +134,12 @@ class AdifInput(Input):
                     logbook.add(q)
             except Exception as exc:
                 self.log(f"[qrz] Cannot read the saved QRZ logbook: {exc}")
+        if self.lotw:
+            try:
+                for q in self._lotw_qsos():
+                    logbook.add(q)
+            except Exception as exc:
+                self.log(f"[lotw] Cannot read the saved LoTW QSLs: {exc}")
         duplicates = logbook.merged
         for q in list(self.extra):
             if logbook.add(q).sources == {"wsjt-x"}:

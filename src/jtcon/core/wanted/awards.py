@@ -40,8 +40,12 @@ class AwardRule(WantedRule):
     def _index(self, qso, worked: set, confirmed: set) -> None:
         keys = [k for k in self.qso_keys(qso) if k is not None and k != ""]
         worked.update(keys)
-        if not self.confirm or self.confirm & qso.confirmations:
+        if not self.confirm or self.confirm & self.confirmations(qso):
             confirmed.update(keys)
+
+    def confirmations(self, qso) -> set:
+        """The confirmations that count for this award."""
+        return qso.confirmations
 
     def rebuild(self, logbook) -> None:
         worked, confirmed = set(), set()
@@ -152,7 +156,14 @@ class CountryRule(AwardRule):
         return {k for k in self.confirmed - before if k in names}
 
 
+def _was_confirmations(q) -> set:
+    """LoTW credits WAS only with a state in the confirming station's LoTW
+    location: a LoTW download's QSL without one doesn't count."""
+    return q.confirmations - {"lotw"} if q.lotw_state == "" else q.confirmations
+
+
 class WasRule(AwardRule):
+    confirmations = staticmethod(_was_confirmations)
     def spot_key(self, spot):
         return was_state(spot.state)
 
@@ -166,6 +177,7 @@ class WasRule(AwardRule):
 
 class FiveBandWasRule(AwardRule):
     """5-Band WAS: the spot's state on the current band."""
+    confirmations = staticmethod(_was_confirmations)
 
     def spot_key(self, spot):
         state = was_state(spot.state)

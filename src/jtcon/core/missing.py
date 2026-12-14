@@ -1,7 +1,7 @@
 """--list-missing: what each award rule still needs, from the logs on disk.
 
-load_award_rules() reads the logs the way a run's startup does (ADIF files, and
-the saved QRZ logbook without contacting QRZ); missing_report() compares each
+load_award_rules() reads the logs the way a run's startup does (ADIF files, the
+saved QRZ logbook and LoTW QSLs, contacting neither); missing_report() compares each
 award rule's full list with what's confirmed; format_report() writes it for
 the terminal, and the report dict itself is the --json output.
 """
@@ -14,6 +14,7 @@ from jtcon.core.adif import find_adif_paths
 from jtcon.core.cty import CtyDat, prepare_cty
 from jtcon.core.hamdat import HamdatLookup
 from jtcon.core.inputs import AdifInput
+from jtcon.core.lotw import LotwStore
 from jtcon.core.qrz import QrzStore
 from jtcon.core.wanted import CONFIRMED, MARKS, NEW, WORKED, AwardRule, build_rules
 from jtcon.core.wanted.awards import FIVE_BANDS, FiveBandWasRule
@@ -45,12 +46,20 @@ def load_award_rules(cfg, log) -> tuple:
         if not store.files():
             log("[qrz] No saved QRZ logbook yet: run jtcon once to download it")
             store = None
+    lotw = None
+    if cfg.inputs.lotw.enabled:
+        lotw = LotwStore(cfg.inputs.lotw.dir)
+        if not lotw.files():
+            log("[lotw] No saved LoTW QSLs yet: run jtcon once to download them")
+            lotw = None
     sources = [str(p) for p in paths] + (["QRZ logbook (saved copy)"] if store else [])
+    if lotw:
+        sources.append(f"LoTW QSLs (saved copy: {lotw.summary()})")
     if not sources:
         log("[adif] No ADIF log found — everything is missing")
 
     try:
-        logbook, _ = AdifInput(paths, cty, hamdat, log=log, qrz=store).load()
+        logbook, _ = AdifInput(paths, cty, hamdat, log=log, qrz=store, lotw=lotw).load()
     finally:
         if hamdat:
             hamdat.close()

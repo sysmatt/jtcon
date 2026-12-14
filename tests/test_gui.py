@@ -1101,10 +1101,12 @@ def test_the_settings_show_the_file_and_the_defaults(window, tmp_path):
     assert f["actions", "highlight", "background"].value() == "#ffa500"
     assert f["actions", "highlight", "enabled"].value() is True
     assert f["inputs", "qrz", "api_key"].value() is None
+    password = f["inputs", "lotw", "password"].edit
+    assert password.echoMode() == password.EchoMode.Password
     assert not box.changes() and box.save_button.isEnabled()
     assert [box.pages.item(i).text() for i in range(box.pages.count())] == [
         "WSJT-X", "Display", "Wanted rules", "Checking", "Logs and data", "QRZ logbook",
-        "Actions"]
+        "LoTW", "Actions"]
     assert str(tmp_path / "config.toml") in box.windowTitle()
 
 

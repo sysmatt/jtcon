@@ -45,7 +45,10 @@ class QSO:
     ituz:          int | None = None
     state:         str = ""             # US stations: see _us_state
     confirmations: set = field(default_factory=set)   # see CONFIRMATIONS
-    sources:       set = field(default_factory=set)   # file names, "wsjt-x"
+    sources:       set = field(default_factory=set)   # file names, "wsjt-x", "lotw"
+    # The state LoTW credits, from a LoTW download's QSL: None without one; ""
+    # when the confirming station's LoTW location has no US state.
+    lotw_state:    str | None = None
 
     def start(self) -> datetime | None:
         if self.date is None or self.time is None:
@@ -162,6 +165,19 @@ def qso_from_logged(msg, cty, hamdat) -> QSO:
     return _locate(q, info, hamdat)
 
 
+def qso_from_lotw(rec: dict, cty) -> QSO:
+    """A QSO from one QSL in a LoTW download: confirmed by LoTW, in the state
+    the confirming station's LoTW location gives (see QSO.lotw_state)."""
+    plain = {k: v for k, v in rec.items()
+             if k not in ("state", "cnty", "qsl_rcvd", "lotw_qsl_rcvd", "eqsl_qsl_rcvd",
+                          "app_qrzlog_status")}
+    q = qso_from_adif(plain, cty, None, "lotw")
+    q.confirmations = {"lotw"}
+    us = not q.dxcc or q.dxcc in US_ENTITIES
+    q.state = q.lotw_state = rec.get("state", "").strip().upper() if us else ""
+    return q
+
+
 def _same_qso(a: QSO, b: QSO) -> bool:
     if a.sources & b.sources:
         return False            # one source logging a call twice: two QSOs
@@ -201,6 +217,9 @@ class Logbook:
                     for name in _FILLABLE:
                         if getattr(rec, name) in ("", None):
                             setattr(rec, name, getattr(qso, name))
+                    if qso.lotw_state is not None:     # LoTW's state wins
+                        rec.lotw_state = qso.lotw_state
+                        rec.state = qso.lotw_state or rec.state
                     self.merged += 1
                     return rec
         rec = replace(qso, confirmations=set(qso.confirmations), sources=set(qso.sources))

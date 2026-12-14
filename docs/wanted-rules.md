@@ -68,10 +68,14 @@ may be worth working this station, or chasing that confirmation.
 [hamdat](https://github.com/ad1c/hamdat) FCC database (`~/.hamdat/hamdat.db`, or
 set `hamdat` under `[inputs]`).
 
-For a QSO in your logs, the state comes from hamdat first, then the state in
-`CNTY` (`MS,Lauderdale`), then `STATE` as logged.  The order is deliberate: a
-QRZ download's `STATE` is often wrong where its `CNTY` is right.  Some other
-rules apply too:
+For a QSO in your logs, the state comes from:
+1. a LoTW QSL, if [LoTW](online-logbooks.md#lotw) is on: the state LoTW credits
+2. hamdat
+3. the state in `CNTY` (`MS,Lauderdale`)
+4. `STATE` as logged
+
+The order is deliberate: a QRZ download's `STATE` is often wrong where its
+`CNTY` is right.  Some other rules apply too:
 - Only US stations (the US, Alaska, Hawaii) have a state.  Other countries use
   `STATE` for their own regions: Trento is `TN`, Western Australia is `WA`.
 - A portable such as W1AW/4 counts only for a state in its call area (4: AL, FL,
@@ -79,8 +83,8 @@ rules apply too:
 - DC counts as Maryland, as the ARRL's WAS rules say.
 
 hamdat has each station's current address.  LoTW credits the state in the
-other station's LoTW location at the time of the QSO, so a station that has
-moved since can still disagree.
+other station's LoTW location at the time of the QSO, so without LoTW's QSLs a
+station that has moved since can still disagree.
 
 ### Which confirmations count
 
@@ -149,9 +153,9 @@ jtcon --list-missing --json              # for scripts
   AK    ❌   ❌   ✅   ❓   ❌
 ```
 
-It reads the same logs a run does: the WSJT-X log, the `adif` files, and the copy
-of your QRZ logbook saved by the last run.  It doesn't contact QRZ, so run jtcon
-once first if you want the latest QRZ confirmations.
+It reads the same logs a run does: the WSJT-X log, the `adif` files, and the
+copies of your QRZ logbook and LoTW QSLs saved by the last run.  It contacts
+neither, so run jtcon first if you want the latest confirmations.
 
 Notes:
 - `dxcc` lists cty.dat's DXCC entities.  This is close to the ARRL's current

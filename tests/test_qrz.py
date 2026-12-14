@@ -477,8 +477,8 @@ def test_engine_without_a_key_turns_qrz_off(engine):
     assert e._load_inputs() and e.qrz is None
     assert "[qrz] No API key: set api_key in [inputs.qrz], or QRZ_API_KEY — QRZ is off" in logs(e)
     e.sync()
-    assert logs(e)[-1] == ("[sync] Nothing to sync: QRZ is off (see [inputs.qrz] and"
-                           " [actions.qrz]).")
+    assert logs(e)[-1] == ("[sync] Nothing to sync: QRZ and LoTW are off (see [inputs.qrz],"
+                           " [inputs.lotw] and [actions.qrz]).")
 
 
 def test_engine_uploads_logged_qsos_when_asked(fake, engine, tmp_path):
