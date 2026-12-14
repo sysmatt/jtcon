@@ -60,6 +60,15 @@ def test_a_wae_station_is_judged_by_its_dxcc_parent():
     assert [(h.detail, h.status) for h in hits] == [("I", CONFIRMED)] and wanted == []
 
 
+def test_dc_counts_as_maryland_for_was():
+    lb = Logbook([qso(call="W3DC", state="DC", confirmations={"lotw"})])
+    was, five = build_rules([spec("was"), spec("5bwas")])
+    hits, _ = judge([was, five], spot("W3XYZ", state="MD"), lb)
+    assert [(h.detail, h.status) for h in hits] == [("MD", CONFIRMED), ("MD/20m", CONFIRMED)]
+    hits, _ = judge([was], spot("W3DC", state="DC"), Logbook())
+    assert [(h.detail, h.status) for h in hits] == [("MD", NEW)]
+
+
 def test_add_matches_rebuild():
     q = qso(state="TX", dxcc="K", cqz=5, ituz=7, grid="EM12", confirmations={"lotw"})
     for key in ("dxcc", "cqz", "ituz", "country", "was", "5bwas", "grid"):

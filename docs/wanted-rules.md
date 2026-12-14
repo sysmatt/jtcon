@@ -68,6 +68,20 @@ may be worth working this station, or chasing that confirmation.
 [hamdat](https://github.com/ad1c/hamdat) FCC database (`~/.hamdat/hamdat.db`, or
 set `hamdat` under `[inputs]`).
 
+For a QSO in your logs, the state comes from hamdat first, then the state in
+`CNTY` (`MS,Lauderdale`), then `STATE` as logged.  The order is deliberate: a
+QRZ download's `STATE` is often wrong where its `CNTY` is right.  Some other
+rules apply too:
+- Only US stations (the US, Alaska, Hawaii) have a state.  Other countries use
+  `STATE` for their own regions: Trento is `TN`, Western Australia is `WA`.
+- A portable such as W1AW/4 counts only for a state in its call area (4: AL, FL,
+  GA, KY, NC, SC, TN, VA).  QRZ gives W1AW/4 W1AW's home state, CT.
+- DC counts as Maryland, as the ARRL's WAS rules say.
+
+hamdat has each station's current address.  LoTW credits the state in the
+other station's LoTW location at the time of the QSO, so a station that has
+moved since can still disagree.
+
 ### Which confirmations count
 
 Each award rule has a `confirm` setting listing the confirmations that count.  The

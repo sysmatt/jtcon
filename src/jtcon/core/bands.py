@@ -10,6 +10,26 @@ _WAS_STATES: frozenset = frozenset({
     "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
 })
 
+# The DXCC entities whose stations have a US state for WAS.
+US_ENTITIES: frozenset = frozenset({"K", "KL", "KH6"})
+
+# Call area -> its states: a portable W1AW/4 is operating from one of area 4's.
+CALL_AREAS: dict = {
+    "1": {"CT", "MA", "ME", "NH", "RI", "VT"}, "2": {"NJ", "NY"},
+    "3": {"DC", "DE", "MD", "PA"}, "4": {"AL", "FL", "GA", "KY", "NC", "SC", "TN", "VA"},
+    "5": {"AR", "LA", "MS", "NM", "OK", "TX"}, "6": {"CA"},
+    "7": {"AZ", "ID", "MT", "NV", "OR", "UT", "WA", "WY"}, "8": {"MI", "OH", "WV"},
+    "9": {"IL", "IN", "WI"}, "0": {"CO", "IA", "KS", "MN", "MO", "ND", "NE", "SD"},
+}
+
+
+def was_state(state: str | None) -> str | None:
+    """The state *state* counts as for WAS: DC counts as Maryland (ARRL rules);
+    None for anything that isn't one of the 50."""
+    state = "MD" if state == "DC" else state
+    return state if state in _WAS_STATES else None
+
+
 # The five classic HF bands required for the 5-Band WAS award.
 _5BWAS_BANDS: frozenset = frozenset({"80m", "40m", "20m", "15m", "10m"})
 

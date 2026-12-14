@@ -31,6 +31,45 @@ def test_qso_from_adif_fallbacks(cty):
     assert (q.state, q.cqz, q.date, q.time) == ("", None, None, None)
 
 
+def _state(cty, call, hamdat=None, **fields):
+    return qso_from_adif({"call": call, **fields}, cty, hamdat, "x").state
+
+
+class _Hamdat:
+    def __init__(self, **states):
+        self.states = states
+
+    def state(self, call):
+        return self.states.get(call)
+
+
+def test_the_state_comes_from_hamdat_then_cnty_then_state(cty):
+    # QRZ's STATE is often wrong where its CNTY is right: WM5S is in Mississippi.
+    assert _state(cty, "WM5S", _Hamdat(WM5S="MS"), state="TX", cnty="MS,Lauderdale") == "MS"
+    assert _state(cty, "WM3I", _Hamdat(), state="WY", cnty="AR,Columbia") == "AR"
+    assert _state(cty, "W6TK", _Hamdat(W6TK="OR"), state="CA", cnty="CA,San Luis Obispo") == "OR"
+    assert _state(cty, "K1ABC", None, state="ma") == "MA"
+    assert _state(cty, "K1ABC", None) == ""
+
+
+def test_a_portable_gets_a_state_only_in_its_call_area(cty):
+    # QRZ gives W1AW/4 W1AW's home state, CT; it was operating in 4-land.
+    assert _state(cty, "W1AW/4", None, state="CT") == ""
+    assert _state(cty, "W1AW/4", None, state="NC", cnty="NC,Avery") == "NC"
+    assert _state(cty, "W1AW/1", None, state="CT") == "CT"
+    assert _state(cty, "W1AW", None, state="CT") == "CT"
+    assert _state(cty, "K1ABC/P", None, state="CT") == "CT"
+
+
+def test_only_us_stations_have_a_state(cty):
+    # STATE holds other countries' subdivisions: Trento is TN, Western Australia WA.
+    assert _state(cty, "IN3BFW", None, state="TN") == ""
+    assert _state(cty, "VK6ABC", None, state="WA") == ""
+    assert _state(cty, "KP2B", None, state="FL") == ""            # US Virgin Islands
+    assert _state(cty, "KL7ABC", None, state="AK") == "AK"
+    assert _state(cty, "KH6ABC", None, state="HI") == "HI"
+
+
 def test_qso_from_logged(cty):
     msg = QsoLogged(dx_call="vk3xy", dx_grid="QF22lb", tx_freq=7_074_000, mode="FT8",
                     time_on=datetime(2026, 10, 12, 23, 59, 30, 500_000,

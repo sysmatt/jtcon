@@ -6,10 +6,11 @@ download; those records are merged into one, and its confirmations are the union
 of what each source says.
 """
 
+import re
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta, timezone
 
-from jtcon.core.bands import _freq_to_band
+from jtcon.core.bands import CALL_AREAS, US_ENTITIES, _freq_to_band
 
 _Date, _Time = date, time
 
@@ -42,7 +43,7 @@ class QSO:
     log_country:   str = ""             # COUNTRY as logged, upper case
     cqz:           int | None = None    # as logged, else from cty.dat
     ituz:          int | None = None
-    state:         str = ""             # as logged, else from hamdat (US calls)
+    state:         str = ""             # US stations: see _us_state
     confirmations: set = field(default_factory=set)   # see CONFIRMATIONS
     sources:       set = field(default_factory=set)   # file names, "wsjt-x"
 
@@ -74,15 +75,37 @@ def _parse_time(value: str) -> time | None:
         return None
 
 
-def _locate(q: QSO, info: dict | None, hamdat) -> QSO:
-    """Fill the entity fields from cty.dat's *info* and a missing US state from hamdat."""
+def _locate(q: QSO, info: dict | None, hamdat, cnty: str = "") -> QSO:
+    """Fill the entity fields from cty.dat's *info*, and the US state (see _us_state)."""
     if info:
         q.dxcc    = info.get("dxcc") or info["primary_prefix"].upper()
         q.country = info["country"].upper()
         q.ituz    = q.ituz if q.ituz is not None else info.get("ituz")
-    if not q.state and hamdat and q.call:
-        q.state = hamdat.state(q.call) or ""
+    q.state = _us_state(q, hamdat, cnty)
     return q
+
+
+_PORTABLE_AREA = re.compile(r"/(\d)$")     # W1AW/4: operating from call area 4
+
+
+def _us_state(q: QSO, hamdat, cnty: str) -> str:
+    """
+    The station's state, for a US station (K, KL, KH6); "" for any other, whose
+    STATE is a province or the like (Trento is TN, Western Australia WA).
+
+    The FCC's address (hamdat) comes first, then the state in CNTY ("MS,Lauderdale"),
+    then STATE as logged.  A QRZ download's STATE is often wrong where its
+    CNTY is right, and gives a portable its home state: W1AW/4 as CT.  So a
+    portable call /N gets no state unless it's one of call area N's.
+    """
+    if q.dxcc and q.dxcc not in US_ENTITIES:
+        return ""
+    state = ((hamdat.state(q.call) if hamdat and q.call else None)
+             or cnty.split(",")[0].strip().upper() or q.state)
+    area = _PORTABLE_AREA.search(q.call) if q.dxcc == "K" else None
+    if area and state not in CALL_AREAS[area.group(1)]:
+        return ""
+    return state
 
 
 def qso_from_adif(rec: dict, cty, hamdat, source: str) -> QSO:
@@ -111,12 +134,12 @@ def qso_from_adif(rec: dict, cty, hamdat, source: str) -> QSO:
         log_country=get("country", "entity").upper(),
         cqz=cqz,
         ituz=_int(get("ituz", "itu_zone")),
-        state=get("state").upper(),
+        state=get("state").upper(),        # see _us_state
         confirmations={src for src, (name, yes) in CONFIRMATIONS.items()
                        if get(name).upper() == yes},
         sources={source},
     )
-    return _locate(q, info, hamdat)
+    return _locate(q, info, hamdat, get("cnty"))
 
 
 def qso_from_logged(msg, cty, hamdat) -> QSO:

@@ -5,7 +5,7 @@ worked, and has it confirmed via QRZ or LoTW.  Whether a station is *wanted* is
 the wanted rules' job (core/wanted), not this index's.
 """
 
-from jtcon.core.bands import _WAS_STATES
+from jtcon.core.bands import was_state
 
 
 class CallIndex:
@@ -25,8 +25,8 @@ class CallIndex:
         """Index one Logbook QSO.  Adding a record again (after a merge) is harmless."""
         if q.grid:
             self.worked_grids.add(q.grid)
-        if q.state in _WAS_STATES:
-            self.worked_states.add(q.state)
+        if was_state(q.state):
+            self.worked_states.add(was_state(q.state))
         call = q.call
         if not call:
             return

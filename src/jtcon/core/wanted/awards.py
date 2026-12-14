@@ -5,7 +5,7 @@ and each QSO to the keys it counts toward.  A key is CONFIRMED when a QSO for it
 has one of the rule's confirm sources (or any QSO, with confirm = []).
 """
 
-from jtcon.core.bands import _5BWAS_BANDS, _BANDS, _WAS_STATES
+from jtcon.core.bands import _5BWAS_BANDS, _BANDS, _WAS_STATES, was_state
 from jtcon.core.wanted.base import CONFIRMED, NEW, WORKED, Hit, WantedRule
 
 
@@ -154,10 +154,11 @@ class CountryRule(AwardRule):
 
 class WasRule(AwardRule):
     def spot_key(self, spot):
-        return spot.state if spot.state in _WAS_STATES else None
+        return was_state(spot.state)
 
     def qso_keys(self, q):
-        return (q.state,) if q.state in _WAS_STATES else ()
+        state = was_state(q.state)
+        return (state,) if state else ()
 
     def universe(self, cty):
         return {s: s for s in sorted(_WAS_STATES)}
@@ -167,13 +168,15 @@ class FiveBandWasRule(AwardRule):
     """5-Band WAS: the spot's state on the current band."""
 
     def spot_key(self, spot):
-        if spot.state in _WAS_STATES and spot.band in _5BWAS_BANDS:
-            return (spot.state, spot.band)
+        state = was_state(spot.state)
+        if state and spot.band in _5BWAS_BANDS:
+            return (state, spot.band)
         return None
 
     def qso_keys(self, q):
-        if q.state in _WAS_STATES and q.band in _5BWAS_BANDS:
-            return ((q.state, q.band),)
+        state = was_state(q.state)
+        if state and q.band in _5BWAS_BANDS:
+            return ((state, q.band),)
         return ()
 
     def detail(self, key, spot):
