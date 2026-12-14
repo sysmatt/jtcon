@@ -1,4 +1,8 @@
-"""cty.dat (AD1C Big CTY): callsign prefix → DXCC entity, zones, continent."""
+"""cty.dat (AD1C Big CTY): callsign prefix → DXCC entity, zones, continent.
+
+cty.csv, from the same source, gives each entity's ADIF DXCC number, which
+is how a LoTW QSL names the entity it credits.  jtcon reads only that from it.
+"""
 
 import re
 import time
@@ -9,6 +13,7 @@ from jtcon import __version__
 
 
 CTY_DAT_URL     = "https://www.country-files.com/cty/cty.dat"
+CTY_CSV_URL     = "https://www.country-files.com/cty/cty.csv"
 CTY_DAT_DEFAULT = Path.home() / ".jtcon_cty.dat"
 CTY_MAX_AGE_DAYS = 30   # re-download cty.dat when the cached copy is older
 
@@ -57,6 +62,7 @@ class CtyDat:
         self._prefixes: list = []    # (prefix, entry), longest first
         self._by_prefix: dict = {}   # prefix -> entry; the first listed wins
         self.entities:  list = []    # one entry per record, in file order
+        self.by_adif:   dict = {}    # ADIF DXCC number -> DXCC prefix, from cty.csv
 
     def load(self, path: Path) -> None:
         self._parse(path.read_text(encoding="utf-8", errors="replace"))
@@ -149,6 +155,24 @@ class CtyDat:
         return None
 
 
+    def load_adif_numbers(self, path: Path) -> None:
+        """Each entity's ADIF DXCC number, from cty.csv.  A WAE-only entity
+        (*IG9) has its DXCC parent's number, so the parent's line wins."""
+        by_adif = {}
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            parts = line.split(",", 3)
+            if len(parts) < 4 or not parts[2].strip().isdigit():
+                continue
+            prefix, number = parts[0].strip().upper(), int(parts[2])
+            if not prefix.startswith("*") or number not in by_adif:
+                by_adif[number] = prefix
+        self.by_adif = by_adif
+
+    def entity(self, dxcc: str) -> dict | None:
+        """The DXCC entity whose prefix is *dxcc* ("FM"), as cty.dat lists it."""
+        return next((dict(e) for e in self.entities
+                     if e["primary_prefix"].upper() == dxcc), None)
+
     def dxcc_entities(self) -> list:
         """The DXCC entities: every record but the WAE-only ones (*IG9, *GM/s, …)."""
         return [e for e in self.entities if not e["primary_prefix"].startswith("*")]
@@ -158,10 +182,8 @@ class CtyDat:
 #  cty.dat download
 # ══════════════════════════════════════════════════════════════════════════════
 
-def download_cty(path: Path) -> None:
-    req = urllib.request.Request(
-        CTY_DAT_URL, headers={"User-Agent": f"jtcon/{__version__}"}
-    )
+def download_cty(path: Path, url: str = CTY_DAT_URL) -> None:
+    req = urllib.request.Request(url, headers={"User-Agent": f"jtcon/{__version__}"})
     with urllib.request.urlopen(req, timeout=20) as resp:
         data = resp.read()
     tmp = path.with_name(path.name + ".tmp")
@@ -169,24 +191,32 @@ def download_cty(path: Path) -> None:
     tmp.replace(path)
 
 
-def prepare_cty(cty: CtyDat, cty_path: Path, log) -> None:
-    """Load cty.dat into *cty*, downloading it first when it's missing or older
-    than CTY_MAX_AGE_DAYS.  Problems are logged: entity lookup is then off."""
+def _refresh(path: Path, url: str, tag: str, unavailable: str, log) -> None:
+    """Download *path* from *url* when it's missing or older than
+    CTY_MAX_AGE_DAYS; a failed download is logged, and a stale copy kept."""
     stale = False
-    if cty_path.exists():
-        age_days = (time.time() - cty_path.stat().st_mtime) / 86400
+    if path.exists():
+        age_days = (time.time() - path.stat().st_mtime) / 86400
         stale = age_days > CTY_MAX_AGE_DAYS
-    if stale or not cty_path.exists():
+    if stale or not path.exists():
         reason = f"older than {CTY_MAX_AGE_DAYS} days" if stale else "not found"
-        log(f"[cty.dat] {reason} — downloading from {CTY_DAT_URL} …")
+        log(f"[{tag}] {reason} — downloading from {url} …")
         try:
-            download_cty(cty_path)
-            log(f"[cty.dat] Saved to {cty_path}")
+            download_cty(path, url)
+            log(f"[{tag}] Saved to {path}")
         except Exception as exc:
             if stale:
-                log(f"[cty.dat] Download failed: {exc} — using cached copy")
+                log(f"[{tag}] Download failed: {exc} — using cached copy")
             else:
-                log(f"[cty.dat] Download failed: {exc} — entity lookup unavailable")
+                log(f"[{tag}] Download failed: {exc} — {unavailable}")
+
+
+def prepare_cty(cty: CtyDat, cty_path: Path, log) -> None:
+    """Load cty.dat into *cty*, and cty.csv's DXCC numbers (beside it, as
+    .csv), downloading each first when it's missing or older than
+    CTY_MAX_AGE_DAYS.  Problems are logged: entity lookup is then off, or
+    LoTW QSLs' entities come from the callsign."""
+    _refresh(cty_path, CTY_DAT_URL, "cty.dat", "entity lookup unavailable", log)
     if cty_path.exists():
         try:
             cty.load(cty_path)
@@ -196,3 +226,14 @@ def prepare_cty(cty: CtyDat, cty_path: Path, log) -> None:
             log(f"[cty.dat] Load error: {exc} — entity lookup unavailable")
     else:
         log("[cty.dat] File not found — entity lookup unavailable")
+        return
+
+    csv_path = cty_path.with_suffix(".csv")
+    no_csv = "LoTW QSLs' DXCC entities come from the callsign"
+    _refresh(csv_path, CTY_CSV_URL, "cty.csv", no_csv, log)
+    if csv_path.exists():
+        try:
+            cty.load_adif_numbers(csv_path)
+            log(f"[cty.csv] Loaded {len(cty.by_adif)} DXCC numbers")
+        except Exception as exc:
+            log(f"[cty.csv] Load error: {exc} — {no_csv}")

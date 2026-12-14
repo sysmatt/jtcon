@@ -105,7 +105,7 @@ Settings are applied in order, later ones winning: built-in defaults, then
 |---|---|---|
 | `adif` | `[]` | ADIF log files, besides the WSJT-X log, which jtcon finds itself |
 | `hamdat` | `"~/.hamdat/hamdat.db"` | The [hamdat](https://github.com/ad1c/hamdat) FCC database, for US states.  Optional; needed by the `was`, `5bwas` and `states` rules |
-| `cty` | `"~/.jtcon_cty.dat"` | The [Big CTY](https://www.country-files.com/) prefix file.  Downloaded when missing or over 30 days old; the old copy stays if the download fails |
+| `cty` | `"~/.jtcon_cty.dat"` | The [Big CTY](https://www.country-files.com/) prefix file.  Downloaded when missing or over 30 days old; the old copy stays if the download fails.  `cty.csv`, with each entity's DXCC number, is kept beside it the same way (`~/.jtcon_cty.csv`) |
 
 jtcon looks for `wsjtx_log.adi` in the program's data folder and loads every one
 it finds.  It checks the folders of WSJT-X, its experimental builds (`WSJT-X Exp`)

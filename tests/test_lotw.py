@@ -13,6 +13,7 @@ import pytest
 import jtcon.core.lotw as lotw
 from jtcon.core.adif import iter_records
 from jtcon.config import ConfigError, WantedSpec, load_config, profile_from_config, show_config
+from jtcon.core.cty import CtyDat
 from jtcon.core.engine import Engine
 from jtcon.core.events import LogLine
 from jtcon.core.inputs import AdifInput
@@ -248,6 +249,47 @@ def test_a_qsl_with_no_state_doesnt_confirm_was(cty):
     dxcc = build_rules([WantedSpec("dxcc", "dxcc", {"confirm": ["lotw"]})])[0]
     dxcc.rebuild(Logbook([qrz, lq]))
     assert dxcc.status("K") == CONFIRMED                  # other awards aren't affected
+
+
+def _dxcc(*qsos):
+    r = build_rules([WantedSpec("dxcc", "dxcc", {"confirm": ["lotw"]})])[0]
+    r.rebuild(Logbook(qsos))
+    return r
+
+
+def test_lotws_entity_wins_over_the_callsigns(cty):
+    # TO3E was in Martinique; cty.dat (and QRZ) say France.  LoTW's QSL says
+    # DXCC 84, which cty.csv makes Martinique.
+    qrz = qso_from_adif({"call": "TO3E", "band": "40m", "mode": "FT8", "qso_date": "20260529",
+                         "time_on": "0100", "lotw_qsl_rcvd": "Y", "cqz": "14"}, cty, None, "qrz")
+    lq = qso_from_lotw(fields(qsl("TO3E", band="40M", date="20260529", time="010000",
+                                  DXCC="84", COUNTRY="MARTINIQUE", CQZ="8", ITUZ="11")), cty)
+    assert (lq.dxcc, lq.country, lq.cqz, lq.ituz) == ("FM", "MARTINIQUE", 8, 11)
+    for order in ((qrz, lq), (lq, qrz)):
+        assert _dxcc(*order).confirmed == {"FM"}
+        merged = Logbook(order).qsos
+        assert len(merged) == 1 and (merged[0].dxcc, merged[0].cqz) == ("FM", 8)
+
+
+def test_a_wae_entitys_number_is_its_parents(cty):
+    lq = qso_from_lotw(fields(qsl("IT9XYZ", DXCC="248")), cty)
+    assert lq.dxcc == "I"
+
+
+def test_without_cty_csv_the_callsign_decides(cty):
+    bare = CtyDat()
+    bare.load(CTY_PATH)
+    lq = qso_from_lotw(fields(qsl("TO3E", DXCC="84", CQZ="8")), bare)
+    assert lq.dxcc == "F" and lq.lotw_wins == ("cqz",)
+    unknown = qso_from_lotw(fields(qsl("TO3E", DXCC="999")), cty)
+    assert unknown.dxcc == "F" and unknown.lotw_wins == ()
+
+
+def test_a_us_qsl_from_another_entity_has_no_state(cty):
+    # KP2BH: cty.dat has the call as a US exact entry; LoTW credits the US
+    # Virgin Islands (285), which isn't a WAS state.
+    lq = qso_from_lotw(fields(qsl("KP2BH", DXCC="285", state="FL")), cty)
+    assert (lq.dxcc, lq.state) == ("KP2", "")
 
 
 def test_a_qsl_in_no_other_log_still_counts(cty):

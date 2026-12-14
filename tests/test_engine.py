@@ -408,6 +408,7 @@ def test_startup_loads_inputs(tmp_path, no_wsjt_logs):
     assert logs(e) == [
         "[config] Wanted rules: dxcc, pota, WAS-QRZ, cqz",
         "[cty.dat] Loaded 4798 prefixes + 2708 exact callsigns",
+        "[cty.csv] Loaded 340 DXCC numbers",
         "[adif] Loaded: log.adi",
         "[adif] 9 QSOs across 1 file(s) — 8 calls",
         "[dxcc] 5 worked, 2 confirmed (lotw)",

@@ -131,6 +131,7 @@ def home(tmp_path):
     h = tmp_path / "home"
     h.mkdir()
     shutil.copy(CTY_PATH, h / ".jtcon_cty.dat")    # fresh mtime: no refresh
+    shutil.copy(CTY_PATH.with_suffix(".csv"), h / ".jtcon_cty.csv")
     log_dir = h / ".local" / "share" / "WSJT-X"
     log_dir.mkdir(parents=True)
     shutil.copy(LOG_PATH, log_dir / "wsjtx_log.adi")

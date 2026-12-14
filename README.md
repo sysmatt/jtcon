@@ -366,6 +366,7 @@ select text.
 |---|---|
 | `~/.config/jtcon/config.toml` | Your settings, and `profiles/` beside it |
 | `~/.jtcon_cty.dat` | The [Big CTY](https://www.country-files.com/) prefix file.  Downloaded on first run and refreshed when it's over 30 days old |
+| `~/.jtcon_cty.csv` | The same source's list of DXCC entity numbers, which LoTW QSLs use.  Downloaded and refreshed with `cty.dat` |
 | `~/.local/share/jtcon/qrz/` | QRZ logbook backups and uploads waiting to be sent, if you use QRZ |
 | `~/.local/share/jtcon/lotw/` | Your LoTW QSLs, if you use LoTW |
 

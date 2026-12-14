@@ -49,6 +49,8 @@ class QSO:
     # The state LoTW credits, from a LoTW download's QSL: None without one; ""
     # when the confirming station's LoTW location has no US state.
     lotw_state:    str | None = None
+    # A LoTW QSL's fields that win in a merge: the entity and zones LoTW gave.
+    lotw_wins:     tuple = ()
 
     def start(self) -> datetime | None:
         if self.date is None or self.time is None:
@@ -166,15 +168,24 @@ def qso_from_logged(msg, cty, hamdat) -> QSO:
 
 
 def qso_from_lotw(rec: dict, cty) -> QSO:
-    """A QSO from one QSL in a LoTW download: confirmed by LoTW, in the state
-    the confirming station's LoTW location gives (see QSO.lotw_state)."""
+    """A QSO from one QSL in a LoTW download, confirmed by LoTW, with what
+    LoTW credits: the confirming station's entity (DXCC, by its ADIF number
+    through cty.csv), zones and state (see QSO.lotw_state)."""
     plain = {k: v for k, v in rec.items()
              if k not in ("state", "cnty", "qsl_rcvd", "lotw_qsl_rcvd", "eqsl_qsl_rcvd",
                           "app_qrzlog_status")}
     q = qso_from_adif(plain, cty, None, "lotw")
     q.confirmations = {"lotw"}
+    wins = []
+    dxcc = cty.by_adif.get(_int(rec.get("dxcc", "").strip() or "x"))
+    entity = cty.entity(dxcc) if dxcc else None
+    if entity:                          # TO3E: Martinique, where cty.dat says France
+        q.dxcc, q.country = dxcc, entity["country"].upper()
+        wins += ["dxcc", "country"]
+    wins += [k for k in ("cqz", "ituz") if rec.get(k, "").strip().isdigit()]
     us = not q.dxcc or q.dxcc in US_ENTITIES
     q.state = q.lotw_state = rec.get("state", "").strip().upper() if us else ""
+    q.lotw_wins = tuple(wins)
     return q
 
 
@@ -217,6 +228,8 @@ class Logbook:
                     for name in _FILLABLE:
                         if getattr(rec, name) in ("", None):
                             setattr(rec, name, getattr(qso, name))
+                    for name in qso.lotw_wins:         # LoTW's entity and zones win
+                        setattr(rec, name, getattr(qso, name))
                     if qso.lotw_state is not None:     # LoTW's state wins
                         rec.lotw_state = qso.lotw_state
                         rec.state = qso.lotw_state or rec.state

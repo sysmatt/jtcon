@@ -73,7 +73,7 @@ def no_cty_download(monkeypatch):
     """The cty.dat fixture is never stale, and no test may download over it."""
     monkeypatch.setattr(jtcon.core.cty, "CTY_MAX_AGE_DAYS", 10**6)
 
-    def no_download(path):
+    def no_download(path, url=None):
         raise OSError("tests never download cty.dat")
     monkeypatch.setattr(jtcon.core.cty, "download_cty", no_download)
 
@@ -107,6 +107,7 @@ def make_hamdat_db(path: Path, states: dict = HAMDAT_STATES) -> Path:
 def cty():
     c = CtyDat()
     c.load(CTY_PATH)
+    c.load_adif_numbers(CTY_PATH.with_suffix(".csv"))
     return c
 
 

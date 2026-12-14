@@ -4,6 +4,7 @@ import pytest
 
 from jtcon.core.cty import WAE_DXCC_PARENTS, CtyDat, _strip_overrides
 from jtcon.core.decode import _entity_info
+from conftest import CTY_PATH
 
 
 def _summary(cty, call):
@@ -118,3 +119,27 @@ def test_an_unlisted_wae_entity_goes_to_the_prefix_that_starts_its_own():
 ])
 def test_kg4_is_guantanamo_only_with_a_two_letter_suffix(cty, call, dxcc):
     assert cty.lookup(call)["dxcc"] == dxcc
+
+
+def test_cty_csv_gives_each_entity_its_adif_number(cty):
+    assert len(cty.by_adif) == 340              # 346 entries; 6 WAE share a number
+    assert (cty.by_adif[84], cty.by_adif[227], cty.by_adif[291]) == ("FM", "F", "K")
+    assert (cty.by_adif[248], cty.by_adif[206]) == ("I", "OE")     # not *IG9, *4U1V
+    assert cty.entity("FM")["country"] == "Martinique" and cty.entity("XX") is None
+
+
+def test_prepare_cty_loads_cty_csv_beside_cty_dat(tmp_path):
+    import shutil
+    from jtcon.core.cty import prepare_cty
+    shutil.copy(CTY_PATH, tmp_path / "cty.dat")
+    log, c = [], CtyDat()
+    prepare_cty(c, tmp_path / "cty.dat", log.append)
+    assert log[-2].startswith("[cty.csv] not found — downloading from"
+                              " https://www.country-files.com/cty/cty.csv")
+    assert log[-1] == ("[cty.csv] Download failed: tests never download cty.dat — LoTW"
+                       " QSLs' DXCC entities come from the callsign")
+    assert c.by_adif == {} and c.lookup("VK3XY")["dxcc"] == "VK"
+    shutil.copy(CTY_PATH.with_suffix(".csv"), tmp_path / "cty.csv")
+    log, c = [], CtyDat()
+    prepare_cty(c, tmp_path / "cty.dat", log.append)
+    assert log[-1] == "[cty.csv] Loaded 340 DXCC numbers" and c.by_adif[84] == "FM"

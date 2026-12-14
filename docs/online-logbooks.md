@@ -208,6 +208,10 @@ can't be reached, and `--list-missing` uses them.
 What the QSLs change:
 - A QSO LoTW confirmed is in the state LoTW gives, even where QRZ or the FCC
   database says otherwise.
+- It's in the DXCC entity LoTW credits, and in LoTW's CQ and ITU zones, even
+  where the callsign suggests otherwise.  TO3E, for example, was a Martinique
+  operation that cty.dat puts in France.  LoTW gives the entity as an ADIF
+  number, which `cty.csv` (downloaded beside `cty.dat`) turns into an entity.
 - A QSL whose station location has no US state gives no WAS or 5BWAS credit,
   just as on LoTW: the QSO counts as worked (❓), not confirmed.  QRZ's copy of
   that confirmation would otherwise have counted.
